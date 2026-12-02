@@ -1,6 +1,6 @@
 INSERT INTO student_dashboard.faculty (first_name, last_name, email, password_hash) VALUES
-  ('Milly',  'Watkins', 'milly.watkins@example.test', crypt('teach-demo-1', gen_salt('bf'))),
-  ('Soma', 'Heckford',  'soma.heckford@example.test', crypt('teach-demo-2', gen_salt('bf')))
+  ('Milly',  'Watkins', 'milly.watkins@example.test', crypt('your-passcode-1', gen_salt('bf'))),
+  ('Soma', 'Heckford',  'soma.heckford@example.test', crypt('your-passcode-2', gen_salt('bf')))
 ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO student_dashboard.courses (code, title, credit_hours) VALUES

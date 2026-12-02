@@ -5,6 +5,7 @@ import express from 'express'
 import { checkDatabase } from './db.js'
 import { createStudentRecordsRouter } from './studentRecordsRoutes.js'
 import { facultyRouter } from './facultyRoutes.js'
+import { adminRouter } from './adminRoutes.js'
 
 
 export const app = express()
@@ -95,6 +96,7 @@ app.use(cors({ origin: 'http://localhost:5173' }))
 app.use(express.json())
 app.use('/api/dashboard', createStudentRecordsRouter())
 app.use('/api/faculty', facultyRouter)
+app.use('/api/admin', adminRouter)
 
 app.get('/', (_request, response) => {
   response.json({
