@@ -1,4 +1,8 @@
+import dotenv from 'dotenv'
+import { fileURLToPath } from 'node:url'
 import pg from 'pg'
+
+dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) })
 
 const { Pool } = pg
 

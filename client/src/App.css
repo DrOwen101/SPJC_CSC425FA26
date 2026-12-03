@@ -340,6 +340,77 @@ main, .dashboard-card {
   cursor: not-allowed;
 }
 
+#admin-dashboard .admin-table-wrap {
+  max-width: 100%;
+  margin: .75rem 0 1.25rem;
+  overflow-x: auto;
+}
+#admin-dashboard .admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+#admin-dashboard .admin-table th,
+#admin-dashboard .admin-table td {
+  padding: .55rem .7rem;
+  border-bottom: 1px solid #b2ccbd;
+  vertical-align: top;
+}
+#admin-dashboard .admin-table th {
+  background: #e0f2e7;
+  white-space: nowrap;
+}
+#admin-dashboard .admin-record-list {
+  padding-left: 1.25rem;
+}
+#admin-dashboard .admin-record-list li {
+  padding: .8rem 0;
+  border-bottom: 1px solid #b2ccbd;
+}
+#admin-dashboard .admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .5rem;
+}
+#admin-dashboard .admin-actions button,
+#admin-dashboard .admin-secondary-button {
+  min-height: 40px;
+  padding: .45rem .8rem;
+  border: 1px solid #075c35;
+  border-radius: .4rem;
+  color: #075c35;
+  background: white;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+#admin-dashboard .admin-actions button:hover,
+#admin-dashboard .admin-secondary-button:hover {
+  background: #e0f2e7;
+}
+#admin-dashboard .admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: .7rem;
+  margin: 1rem 0 1.5rem;
+}
+#admin-dashboard .admin-metrics > div {
+  display: grid;
+  gap: .15rem;
+  padding: .8rem;
+  border: 1px solid #b2ccbd;
+  border-radius: .55rem;
+  background: white;
+}
+#admin-dashboard .admin-metrics strong {
+  color: #075c35;
+  font-size: 1.5rem;
+}
+#admin-dashboard .admin-metrics span {
+  font-size: .9rem;
+}
+
 /* Home keeps the original logo and green/white presentation. */
 #center {
   min-height: 78vh;
