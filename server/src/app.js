@@ -89,6 +89,13 @@ res.status(200).json(record);
 // The earlier transcript exercise keeps its course/grade fixtures in JSON.
 // It also works without a database. /api/students uses only the array above.
 const { students: transcripts } = JSON.parse(readFileSync(new URL('./data/transcripts.json', import.meta.url), 'utf8'))
+const transcriptCourseCount = new Set(
+  transcripts.flatMap((student) =>
+    student.semesters.flatMap((semester) =>
+      semester.courses.map((course) => course.courseCode)
+    )
+  )
+).size
 
 // Only the fictional API allows requests from any frontend origin.
 const teachingApi = express.Router()
@@ -157,6 +164,24 @@ app.get('/api/database/students', async (_request, response) => {
   } catch (error) {
     console.error('Error fetching students from database:', error.message)
     response.status(500).json({ error: 'DATABASE_ERROR', message: error.message })
+  }
+})
+
+app.get('/api/database/overview', async (_request, response) => {
+  try {
+    const result = await pool.query(
+      'SELECT COUNT(*)::int AS active_students FROM student_records.students WHERE is_active = TRUE'
+    )
+    response.json({
+      activeStudents: result.rows[0].active_students,
+      courses: transcriptCourseCount,
+    })
+  } catch (error) {
+    console.error('Error fetching campus overview:', error.message)
+    response.status(500).json({
+      error: 'DATABASE_ERROR',
+      message: 'Unable to load campus overview.',
+    })
   }
 })
 

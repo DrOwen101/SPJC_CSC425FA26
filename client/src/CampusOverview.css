@@ -1,0 +1,36 @@
+.campus-overview-stats {
+  display: grid;
+  gap: .75rem;
+  margin: 0;
+}
+
+.campus-overview-stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid #b2ccbd;
+}
+
+.campus-overview-stats > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.campus-overview-stats dt {
+  font-weight: 650;
+}
+
+.campus-overview-stats dd {
+  margin: 0;
+  color: #075c35;
+  font-size: 2rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.campus-overview-note {
+  margin: 1rem 0 0;
+  font-size: .875rem;
+}
