@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent, JSX } from 'react'
 import WeatherCard from './WeatherCard'
 import StudentLookup from './StudentLookup'

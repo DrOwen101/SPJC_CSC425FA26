@@ -13,20 +13,27 @@ const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL ||
   `${window.location.protocol}//${window.location.hostname}:3000`
 
-function TeachingScheduleCard(): JSX.Element {
+function TeachingScheduleCard({
+  mode = 'faculty',
+  adminKey = '',
+}: { mode?: 'faculty' | 'admin'; adminKey?: string }): JSX.Element {
   const [entries, setEntries] = useState<ScheduleEntry[]>([])
   const [courseCode, setCourseCode] = useState('')
   const [entryType, setEntryType] = useState('Lecture')
   const [dayTime, setDayTime] = useState('')
   const [location, setLocation] = useState('')
   const [error, setError] = useState('')
+  const isAdmin = mode === 'admin'
 
   useEffect(() => {
     axios
-      .get<ScheduleEntry[]>(`${apiBaseUrl.replace(/\/$/, '')}/api/faculty/schedule`)
+      .get<ScheduleEntry[]>(
+        `${apiBaseUrl.replace(/\/$/, '')}${isAdmin ? '/api/admin/schedule' : '/api/faculty/schedule'}`,
+        { headers: isAdmin ? { 'x-admin-key': adminKey } : undefined }
+      )
       .then((res) => setEntries(res.data))
       .catch(() => setError('Unable to load teaching schedule.'))
-  }, [])
+  }, [isAdmin, adminKey])
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -38,9 +45,9 @@ function TeachingScheduleCard(): JSX.Element {
 
     try {
       const res = await axios.post<ScheduleEntry>(
-        `${apiBaseUrl.replace(/\/$/, '')}/api/faculty/schedule`,
+        `${apiBaseUrl.replace(/\/$/, '')}${isAdmin ? '/api/admin/schedule' : '/api/faculty/schedule'}`,
         { courseCode, entryType, dayTime, location },
-        { headers: { 'x-user-role': 'faculty' } }
+        { headers: isAdmin ? { 'x-admin-key': adminKey } : { 'x-user-role': 'faculty' } }
       )
       setEntries([...entries, res.data])
       setCourseCode('')
@@ -53,9 +60,10 @@ function TeachingScheduleCard(): JSX.Element {
 
   async function handleRemove(id: number) {
     try {
-      await axios.delete(`${apiBaseUrl.replace(/\/$/, '')}/api/faculty/schedule/${id}`, {
-        headers: { 'x-user-role': 'faculty' },
-      })
+      await axios.delete(
+        `${apiBaseUrl.replace(/\/$/, '')}${isAdmin ? `/api/admin/schedule/${id}` : `/api/faculty/schedule/${id}`}`,
+        { headers: isAdmin ? { 'x-admin-key': adminKey } : { 'x-user-role': 'faculty' } }
+      )
       setEntries(entries.filter((item) => item.scheduleId !== id))
     } catch {
       setError('Failed to remove schedule entry.')
@@ -64,8 +72,12 @@ function TeachingScheduleCard(): JSX.Element {
 
   return (
     <section id="teaching-schedule" className="dashboard-card" aria-labelledby="schedule-heading">
-      <h2 id="schedule-heading">Teaching Schedule &amp; Office Hours</h2>
-      <p>Manage weekly lecture meetings and student office hours.</p>
+      <h2 id="schedule-heading">{isAdmin ? 'Campus Course Schedule Management' : 'Teaching Schedule &amp; Office Hours'}</h2>
+      <p>
+        {isAdmin
+          ? 'Maintain the institution-wide course meeting and room schedule.'
+          : 'Manage weekly lecture meetings and student office hours.'}
+      </p>
 
       <form className="gpa-form" onSubmit={handleAdd} noValidate>
         <div className="gpa-entry-row">
@@ -94,7 +106,7 @@ function TeachingScheduleCard(): JSX.Element {
             value={location}
             onChange={(e) => setLocation(e.target.value)}
           />
-          <button type="submit">Add</button>
+          <button type="submit">{isAdmin ? 'Add schedule entry' : 'Add'}</button>
         </div>
 
         {error && <p className="field-error" role="alert">{error}</p>}

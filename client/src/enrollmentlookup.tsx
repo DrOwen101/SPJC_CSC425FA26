@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, JSX } from 'react'
 import axios from 'axios'
 import './EnrollmentLookup.css'
@@ -10,14 +10,19 @@ export interface Enrollment {
 }
 
 interface EnrollmentLookupProps {
-  mode?: 'student' | 'faculty'
+  mode?: 'student' | 'faculty' | 'admin'
+  adminKey?: string
 }
 
 const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL ||
   `${window.location.protocol}//${window.location.hostname}:3000`
 
-export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupProps): JSX.Element {
+function getAdminHeaders(isAdmin: boolean, adminKey: string) {
+  return isAdmin ? { headers: { 'x-admin-key': adminKey } } : {}
+}
+
+export default function EnrollmentLookup({ mode = 'student', adminKey = '' }: EnrollmentLookupProps): JSX.Element {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [fetchError, setFetchError] = useState<string>('')
@@ -30,13 +35,9 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
 
   const activeRequest = useRef<AbortController | null>(null)
   const isFaculty = mode === 'faculty'
+  const isAdmin = mode === 'admin'
 
-  useEffect(() => {
-    loadEnrollments()
-    return () => activeRequest.current?.abort()
-  }, [])
-
-  async function loadEnrollments() {
+  const loadEnrollments = useCallback(async () => {
     activeRequest.current?.abort()
     const controller = new AbortController()
     activeRequest.current = controller
@@ -46,18 +47,23 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
 
     try {
       const response = await axios.get<Enrollment[]>(
-        `${apiBaseUrl.replace(/\/$/, '')}/api/enrollments`,
-        { signal: controller.signal, timeout: 15000 }
+        `${apiBaseUrl.replace(/\/$/, '')}${isAdmin ? '/api/admin/enrollments' : '/api/enrollments'}`,
+        { ...getAdminHeaders(isAdmin, adminKey), signal: controller.signal, timeout: 15000 }
       )
       if (controller.signal.aborted) return
       setEnrollments(response.data)
-    } catch (error: unknown) {
+    } catch {
       if (controller.signal.aborted) return
       setFetchError('Unable to load enrollment records. Please try again.')
     } finally {
       if (!controller.signal.aborted) setIsLoading(false)
     }
-  }
+  }, [isAdmin, adminKey])
+
+  useEffect(() => {
+    void loadEnrollments()
+    return () => activeRequest.current?.abort()
+  }, [loadEnrollments])
 
   async function handleAddEnrollment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -72,11 +78,11 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
     }
 
     try {
-      await axios.post(`${apiBaseUrl.replace(/\/$/, '')}/api/enrollments`, {
-        studentId,
-        classId,
-        status: statusInput,
-      })
+      await axios.post(
+        `${apiBaseUrl.replace(/\/$/, '')}${isAdmin ? '/api/admin/enrollments' : '/api/enrollments'}`,
+        { studentId, classId, status: statusInput },
+        getAdminHeaders(isAdmin, adminKey)
+      )
 
       setStudentIdInput('')
       setClassIdInput('')
@@ -95,9 +101,9 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
     try {
       setFetchError('')
       await axios.patch(
-        `${apiBaseUrl.replace(/\/$/, '')}/api/enrollments`,
+        `${apiBaseUrl.replace(/\/$/, '')}${isAdmin ? '/api/admin/enrollments' : '/api/enrollments'}`,
         { studentId, classId, status: newStatus },
-        { headers: { 'x-user-role': 'faculty' } }
+        isAdmin ? getAdminHeaders(isAdmin, adminKey) : { headers: { 'x-user-role': 'faculty' } }
       )
       setEnrollments((prev) =>
         prev.map((row) =>
@@ -116,9 +122,13 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
   async function handleDeleteEnrollment(studentId: string, classId: string) {
     try {
       setFetchError('')
-      await axios.delete(`${apiBaseUrl.replace(/\/$/, '')}/api/enrollments`, {
-        data: { studentId, classId },
-      })
+      await axios.delete(
+        `${apiBaseUrl.replace(/\/$/, '')}${isAdmin ? '/api/admin/enrollments' : '/api/enrollments'}`,
+        {
+          data: { studentId, classId },
+          ...getAdminHeaders(isAdmin, adminKey),
+        }
+      )
       setEnrollments((prev) =>
         prev.filter((item) => !(item.studentId === studentId && item.classId === classId))
       )
@@ -128,7 +138,7 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
   }
 
   const displayedEnrollments =
-    isFaculty && classFilter.trim()
+    (isFaculty || isAdmin) && classFilter.trim()
       ? enrollments.filter((row) =>
           String(row.classId).toLowerCase().includes(classFilter.trim().toLowerCase())
         )
@@ -142,14 +152,16 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
     >
       <h2 id="enrollments-heading">{isFaculty ? 'Class Roster Manager' : 'Enrollments'}</h2>
       <p id="enrollment-help">
-        {isFaculty
+        {isAdmin
+          ? 'Review campus-wide registrations, add enrollments, update status, or remove records.'
+          : isFaculty
           ? 'Filter class rosters by Course/Class ID and update student enrollment statuses.'
           : 'Manage active course registrations stored in the PostgreSQL database.'}
       </p>
 
-      {isFaculty && (
+      {(isFaculty || isAdmin) && (
         <div className="enrollment-form" style={{ marginBottom: '1rem' }}>
-          <label htmlFor="faculty-class-filter">Filter Roster by Class ID</label>
+          <label htmlFor="faculty-class-filter">Filter by Class ID</label>
           <input
             id="faculty-class-filter"
             type="text"
@@ -212,7 +224,7 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
         </div>
 
         <button type="submit" className="add-enrollment-btn">
-          {isFaculty ? 'Add Student to Roster' : 'Add Enrollment'}
+          {isAdmin ? 'Add campus enrollment' : isFaculty ? 'Add Student to Roster' : 'Add Enrollment'}
         </button>
 
         {formError && (
@@ -229,7 +241,7 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
       )}
 
       <div className="enrollment-table-area">
-        <h3>{isFaculty ? 'Active Class Roster' : 'Current Database Records'}</h3>
+        <h3>{isAdmin ? 'Campus Enrollment Records' : isFaculty ? 'Active Class Roster' : 'Current Database Records'}</h3>
         {isLoading ? (
           <p role="status">Loading enrollment records from database...</p>
         ) : displayedEnrollments.length === 0 ? (
@@ -250,9 +262,9 @@ export default function EnrollmentLookup({ mode = 'student' }: EnrollmentLookupP
                   <td>{row.studentId}</td>
                   <td>{row.classId}</td>
                   <td>
-                    {isFaculty ? (
+                    {isFaculty || isAdmin ? (
                       <select
-                        aria-label={`Change status for student ${row.studentId}`}
+                        aria-label={`Change status for student ${row.studentId} in class ${row.classId}`}
                         value={row.status.toLowerCase()}
                         onChange={(e) =>
                           handleStatusChange(row.studentId, row.classId, e.target.value)

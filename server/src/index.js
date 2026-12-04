@@ -109,7 +109,6 @@ function requireFaculty(req, res, next) {
   next()
 }
 
-// Deliverable 1 (Repurposed Enrollment): Update student enrollment status
 app.patch('/api/enrollments', requireFaculty, async (req, res) => {
   const { studentId, classId, status } = req.body
   if (!studentId || !classId || !status) {
