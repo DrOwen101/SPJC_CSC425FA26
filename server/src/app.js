@@ -350,3 +350,114 @@ app.get("/api/teaching-schedule", async (req, res) => {
         });
     }
 });
+
+// Getting course information for admin page
+app.get("/api/courses", async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT * FROM courses
+            ORDER BY course_code
+        `);
+
+        res.json({ courses: result.rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Failed to fetch courses" });
+    }
+});
+
+// displaying courses
+app.post("/api/courses", async (req, res) => {
+    const {
+        course_code,
+        course_name,
+        credit_hours,
+        description
+    } = req.body;
+
+    try {
+        const result = await pool.query(`
+            INSERT INTO courses
+                (course_code, course_name, credit_hours, description)
+            VALUES ($1, $2, $3, $4)
+            RETURNING *
+        `, [course_code, course_name, credit_hours, description]);
+
+        res.status(201).json(result.rows[0]);
+    } catch (error) {
+        console.error(error);
+        res.status(error.code === "23505" ? 409 : 500)
+            .json({ error: "Failed to create course" });
+    }
+});
+
+// Updating courses
+app.put("/api/courses/:courseCode", async (req, res) => {
+    const { courseCode } = req.params;
+    const {
+        course_name,
+        credit_hours,
+        description
+    } = req.body;
+
+    try {
+        const result = await pool.query(`
+            UPDATE courses
+            SET course_name = $1,
+                credit_hours = $2,
+                description = $3
+            WHERE course_code = $4
+            RETURNING *
+        `, [course_name, credit_hours, description, courseCode]);
+
+        if (result.rowCount === 0) {
+            return res.status(404).json({ error: "Course not found" });
+        }
+
+        res.json(result.rows[0]);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: "Failed to update course" });
+    }
+});
+
+// Deleting Courses
+app.delete("/api/courses/:courseCode", async (req, res) => {
+    const { courseCode } = req.params;
+
+    try {
+        const result = await pool.query(`
+            DELETE FROM courses
+            WHERE course_code = $1
+            RETURNING *
+        `, [courseCode]);
+
+        if (result.rowCount === 0) {
+            return res.status(404).json({ error: "Course not found" });
+        }
+
+        res.json({ message: "Course deleted" });
+    } catch (error) {
+        console.error(error);
+        res.status(error.code === "23503" ? 409 : 500)
+            .json({ error: "Failed to delete course" });
+    }
+});
+
+// fetching webpage statuses 
+app.get("/api/status", async (req, res) => {
+    try {
+        await pool.query("SELECT 1");
+
+        res.status(200).json({
+            server: "online",
+            database: "online"
+        });
+
+    } catch (error) {
+        res.status(503).json({
+            server: "online",
+            database: "offline"
+        });
+    }
+});

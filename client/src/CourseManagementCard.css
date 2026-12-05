@@ -1,0 +1,56 @@
+.course-management-card {
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #ccc;
+    background: #fff;
+}
+
+.course-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.course-form input {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.course-management-card button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.course-edit-button {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.course-delete-button {
+  background: #123524;
+  color: white;
+}
+
+.course-table-container {
+    overflow-x: auto;
+}
+
+.course-management-card table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.course-management-card th,
+.course-management-card td {
+    padding: 12px;
+    text-align: left;
+    border-bottom: 1px solid #ccc;
+}
+
+.course-management-card td button {
+    margin: 4px;
+}
