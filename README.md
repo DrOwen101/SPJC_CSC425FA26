@@ -403,3 +403,9 @@ When every verification check passes, your development environment is ready. Rev
 CSC 425: Web-Based Services and Applications  
 Fall 2026  
 Dr. Jason T. Owen
+
+## Connecting to Postgresql server
+
+Run in terminal of the whole project one at a time:
+$env:Path = "C:\Program Files\PostgreSQL\18\bin;" + $env:Path
+psql -h localhost -p 5432 -U postgres -d postgres

@@ -1,6 +1,25 @@
 // This role component supplies content; App.css supplies the shared layout.
+import { useState } from 'react'
+import AllCourses from "./Courses"
+import CourseRecords from "./CourseRecords"
+
 // Keep these examples separate from live records until a data source is connected.
 function Dashboardadmin() {
+  const [selection, setSelection] = useState<{ courseID: number; requestKey: number }>()
+  const [coursesRevision, setCoursesRevision] = useState(0)
+  
+  function viewCourse(courseID: number) {
+    // Incrementing requestKey also reloads a student who is selected again.
+    setSelection((previous) => ({
+      courseID,
+      requestKey: (previous?.requestKey ?? 0) + 1,
+    }))
+  }
+
+  function refreshCourses() {
+    setCoursesRevision((revision) => revision + 1)
+  }
+    
   return (
     <main id="admin-dashboard" className="dashboard" aria-labelledby="admin-title" tabIndex={-1}>
       {/* One h1 names the page. Each card below has an h2 for heading navigation. */}
@@ -36,15 +55,10 @@ function Dashboardadmin() {
             <li>Account status and assigned roles</li>
           </ul>
         </section>
-        <section id="course-management" className="dashboard-card" aria-labelledby="course-management-heading" tabIndex={-1}>
-          <h2 id="course-management-heading">Course Management</h2>
-          <p className="status-label">Not connected</p>
-          <p>Course offerings and section details will appear here.</p>
-          <ul className="detail-list">
-            <li>Course catalog and term availability</li>
-            <li>Faculty assignments and enrollment capacity</li>
-          </ul>
-        </section>
+        <AllCourses id="all-courses" refreshKey={coursesRevision}
+                  onSelect={viewCourse} />
+        <CourseRecords id="student-records" selection={selection}
+                  onChange={refreshCourses} />
         <section id="reports" className="dashboard-card" aria-labelledby="reports-heading" tabIndex={-1}>
           <h2 id="reports-heading">Reports</h2>
           <p className="status-label">Reports unavailable</p>
