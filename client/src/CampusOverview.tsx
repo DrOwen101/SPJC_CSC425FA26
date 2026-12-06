@@ -55,9 +55,6 @@ function CampusOverview() {
               <dd>{stats.courses}</dd>
             </div>
           </dl>
-          <p className="campus-overview-note">
-            Course count reflects distinct course codes in the transcript demo data.
-          </p>
         </>
       )}
     </section>
