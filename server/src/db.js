@@ -11,7 +11,9 @@ export const pool = new Pool({
 })
 
 export async function checkDatabase() {
-  const result = await pool.query('SELECT NOW() AS current_time')
+  const result = await pool.query(
+    'SELECT NOW() AS current_time, EXISTS (SELECT 1 FROM student_records.students LIMIT 1) AS student_records_available'
+  )
   return result.rows[0]
 }
 

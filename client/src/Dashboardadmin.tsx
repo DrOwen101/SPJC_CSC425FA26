@@ -1,5 +1,6 @@
 import AlertsAdmin from './AlertsAdmin'
 import CampusOverview from './CampusOverview'
+import DatabaseStatus from './DatabaseStatus'
 import TaskListAdmin from './TaskListAdmin'
 
 // This role component supplies content; App.css supplies the shared layout.
@@ -22,10 +23,13 @@ function Dashboardadmin() {
             <li><a href="#admin-alerts">Alerts</a></li>
             <li><a href="#admin-task-list">Task List</a></li>
             <li><a href="#campus-overview">Campus Overview</a></li>
+            <li><a href="#database-status">Database Status</a></li>
+            {/*
             <li><a href="#user-management">User Management</a></li>
             <li><a href="#course-management">Course Management</a></li>
             <li><a href="#reports">Reports</a></li>
             <li><a href="#system-status">System Status</a></li>
+            */}
         </ul>
       </nav>
 
@@ -36,6 +40,8 @@ function Dashboardadmin() {
         <AlertsAdmin />
         <TaskListAdmin />
         <CampusOverview />
+        <DatabaseStatus />
+        {/*
         <section id="user-management" className="dashboard-card" aria-labelledby="user-management-heading" tabIndex={-1}>
           <h2 id="user-management-heading">User Management</h2>
           <p className="status-label">Not connected</p>
@@ -68,6 +74,7 @@ function Dashboardadmin() {
           <p className="status-label">Status unknown · monitoring not connected</p>
           <p>Service availability and maintenance notices will appear here. This page does not currently check system health.</p>
         </section>
+        */}
       </div>
     </main>
   )

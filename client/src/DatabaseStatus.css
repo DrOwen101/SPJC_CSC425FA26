@@ -1,0 +1,48 @@
+.database-status {
+  padding: 1.25rem;
+}
+
+.database-status-message {
+  margin: 0;
+  padding: .5rem .75rem;
+  border-left: 4px solid #718078;
+  border-radius: .25rem;
+  color: #35483c;
+  background: #edf3ef;
+  font-weight: 650;
+}
+
+.database-status-message.is-healthy {
+  border-left-color: #16803c;
+  color: #075c35;
+  background: #e0f2e7;
+}
+
+.database-status-message.is-unavailable {
+  border-left-color: #b42318;
+  color: #8f1d14;
+  background: #fff0ef;
+}
+
+.database-status-button {
+  min-height: 44px;
+  margin-top: 1rem;
+  padding: .5rem .85rem;
+  border: 2px solid #075c35;
+  border-radius: .45rem;
+  color: white;
+  background: #075c35;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.database-status-button:hover:not(:disabled) {
+  background: #06472a;
+}
+
+.database-status-button:disabled {
+  border-color: #718078;
+  background: #718078;
+  cursor: wait;
+}
