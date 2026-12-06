@@ -5,15 +5,17 @@ import express from 'express'
 import { checkDatabase } from './db.js'
 import { attendanceRouter } from './attendanceRoutes.js'
 import { facultyRouter } from './facultyRoutes.js'
+import { adminRouter } from './adminRoutes.js'
 
 export const app = express()
 
 app.use(cors({ origin: 'http://localhost:5173' }))
 app.use(express.json())
 
-// Lab 10: PostgreSQL attendance CRUD routes.
+// PostgreSQL routes for the dashboards.
 app.use('/api/attendance', attendanceRouter)
 app.use('/api/faculty', facultyRouter)
+app.use('/api/admin', adminRouter)
 
 // Fictional data for the Student Lookup exercise.
 const mockStudents = [

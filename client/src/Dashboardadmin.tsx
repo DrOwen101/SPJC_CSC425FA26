@@ -1,70 +1,174 @@
-// This role component supplies content; App.css supplies the shared layout.
-// Keep these examples separate from live records until a data source is connected.
-function Dashboardadmin() {
+import { useState, type FormEvent } from 'react'
+import axios from 'axios'
+import AdminAlerts from './AdminAlerts'
+import AdminAttendanceReport from './AdminAttendanceReport'
+import AdminStudentDirectory from './AdminStudentDirectory'
+
+const api = axios.create({
+  baseURL: (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000').replace(/\/+$/, ''),
+  timeout: 10000,
+})
+
+type AdminCredentials = {
+  username: string
+  password: string
+}
+
+type SystemStatus = {
+  api: string
+  database: string
+  studentDirectory: string
+  attendanceReport: string
+  checkedAt: string
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError<{ error?: string }>(error)) {
+    return error.response?.data?.error || fallback
+  }
+  return fallback
+}
+
+function AdminSystemStatus({ auth }: { auth: AdminCredentials }) {
+  const [status, setStatus] = useState<SystemStatus | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [error, setError] = useState('')
+
+  async function checkSystemStatus() {
+    setChecking(true)
+    setStatus(null)
+    setError('')
+
+    try {
+      const { data } = await api.get<SystemStatus>('/api/admin/system-status', { auth })
+      setStatus(data)
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Unable to load system status. Check that the API is running.'))
+    } finally {
+      setChecking(false)
+    }
+  }
+
   return (
-    <main id="admin-dashboard" className="dashboard" aria-labelledby="admin-title" tabIndex={-1}>
-      {/* One h1 names the page. Each card below has an h2 for heading navigation. */}
+    <section
+      id="system-status"
+      className="dashboard-card"
+      aria-labelledby="system-status-heading"
+      tabIndex={-1}
+    >
+      <h2 id="system-status-heading">System Status</h2>
+      <button type="button" onClick={checkSystemStatus} disabled={checking}>
+        {checking ? 'Checking…' : 'Check system status'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      <div aria-live="polite" aria-atomic="true">
+        {status && (
+          <ul className="detail-list">
+            <li><strong>API:</strong> {status.api}</li>
+            <li><strong>PostgreSQL:</strong> {status.database}</li>
+            <li><strong>Student directory tables:</strong> {status.studentDirectory}</li>
+            <li><strong>Attendance report tables:</strong> {status.attendanceReport}</li>
+            <li>
+              <strong>Checked:</strong>{' '}
+              <time dateTime={status.checkedAt}>
+                {new Date(status.checkedAt).toLocaleString()}
+              </time>
+            </li>
+          </ul>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function Dashboardadmin() {
+  const [password, setPassword] = useState('')
+  const [credentials, setCredentials] = useState<AdminCredentials | null>(null)
+  const [signingIn, setSigningIn] = useState(false)
+  const [error, setError] = useState('')
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setSigningIn(true)
+
+    const auth = { username: 'admin', password }
+
+    try {
+      await api.get('/api/admin/session', { auth })
+      setCredentials(auth)
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, 'Unable to sign in. Check that the API is running.'))
+    } finally {
+      setPassword('')
+      setSigningIn(false)
+    }
+  }
+
+  function signOut() {
+    setCredentials(null)
+    setPassword('')
+    setError('')
+    window.location.hash = 'admin-dashboard'
+  }
+
+  return (
+    <main
+      id="admin-dashboard"
+      className="dashboard"
+      aria-labelledby="admin-title"
+      tabIndex={-1}
+    >
       <header className="dashboard-header">
-        <p className="eyebrow">Your administration workspace</p>
         <h1 id="admin-title">Admin Dashboard</h1>
-        <p>Find campus management information and review operational updates.</p>
-        <p className="demo-note">Course project preview. Live records and management actions are not connected yet.</p>
+        {credentials && (
+          <button type="button" onClick={signOut}>Sign out</button>
+        )}
       </header>
 
-      {/* Real anchor links work with keyboards and browser history.
-          Each href matches a section ID; .dashboard-nav styles the link list. */}
-      <nav className="dashboard-nav" aria-label="Admin sections">
-        <ul>
-            <li><a href="#user-management">User Management</a></li>
-            <li><a href="#course-management">Course Management</a></li>
-            <li><a href="#reports">Reports</a></li>
-            <li><a href="#admin-alerts">Alerts</a></li>
-            <li><a href="#system-status">System Status</a></li>
-        </ul>
-      </nav>
+      {credentials ? (
+        <>
+          <nav className="dashboard-nav" aria-label="Admin sections">
+            <ul>
+              <li><a href="#user-management">Student Directory</a></li>
+              <li><a href="#reports">Attendance Report</a></li>
+              <li><a href="#admin-alerts">Admin Alerts</a></li>
+              <li><a href="#system-status">System Status</a></li>
+            </ul>
+          </nav>
 
-      {/* className="dashboard-grid" connects to .dashboard-grid in App.css.
-          Each named section is a card. tabIndex=-1 permits anchor focus without
-          adding every card to the Tab sequence; links remain the normal stops. */}
-      <div className="dashboard-grid">
-        <section id="user-management" className="dashboard-card" aria-labelledby="user-management-heading" tabIndex={-1}>
-          <h2 id="user-management-heading">User Management</h2>
-          <p className="status-label">Not connected</p>
-          <p>Account information will appear here when user management is connected.</p>
-          <ul className="detail-list">
-            <li>Student, faculty, and administrator accounts</li>
-            <li>Account status and assigned roles</li>
-          </ul>
+          <div className="dashboard-grid">
+            <AdminStudentDirectory api={api} auth={credentials} />
+            <AdminAttendanceReport api={api} auth={credentials} />
+            <AdminAlerts api={api} auth={credentials} />
+            <AdminSystemStatus auth={credentials} />
+          </div>
+        </>
+      ) : (
+        <section className="dashboard-card" aria-labelledby="admin-sign-in-heading">
+          <h2 id="admin-sign-in-heading">Admin sign-in</h2>
+          <form onSubmit={signIn}>
+            <label htmlFor="admin-password">Admin password</label>{' '}
+            <input
+              id="admin-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setError('')
+              }}
+              required
+              disabled={signingIn}
+            />{' '}
+            <button type="submit" disabled={signingIn}>
+              {signingIn ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+          {error && <p role="alert">{error}</p>}
         </section>
-        <section id="course-management" className="dashboard-card" aria-labelledby="course-management-heading" tabIndex={-1}>
-          <h2 id="course-management-heading">Course Management</h2>
-          <p className="status-label">Not connected</p>
-          <p>Course offerings and section details will appear here.</p>
-          <ul className="detail-list">
-            <li>Course catalog and term availability</li>
-            <li>Faculty assignments and enrollment capacity</li>
-          </ul>
-        </section>
-        <section id="reports" className="dashboard-card" aria-labelledby="reports-heading" tabIndex={-1}>
-          <h2 id="reports-heading">Reports</h2>
-          <p className="status-label">Reports unavailable</p>
-          <p>Campus summaries will appear here when reporting data is connected.</p>
-          <ul className="detail-list">
-            <li>Enrollment by course and term</li>
-            <li>Attendance and academic outcomes</li>
-          </ul>
-        </section>
-        <section id="admin-alerts" className="dashboard-card" aria-labelledby="admin-alerts-heading" tabIndex={-1}>
-          <h2 id="admin-alerts-heading">Alerts</h2>
-          <p className="status-label">Live alerts unavailable</p>
-          <p>Administrative requests, important deadlines, and campus announcements will appear here when notifications are connected.</p>
-        </section>
-        <section id="system-status" className="dashboard-card" aria-labelledby="system-status-heading" tabIndex={-1}>
-          <h2 id="system-status-heading">System Status</h2>
-          <p className="status-label">Status unknown · monitoring not connected</p>
-          <p>Service availability and maintenance notices will appear here. This page does not currently check system health.</p>
-        </section>
-      </div>
+      )}
     </main>
   )
 }
