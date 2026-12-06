@@ -2,8 +2,6 @@ import WeatherCard from './WeatherCard'
 import StudentLookup from './StudentLookup'
 //import TranscriptCard from './TranscriptCard' -> transitioned into StudentLookup
 import GpaCalculator from './GpaCalculator'
-import StudentRecords from './StudentRecords'
-import AllRecords from './AllRecords'
 // This role component supplies content; App.css supplies the shared layout.
 // The lookup uses the dummy API; the other cards remain classroom examples.
 function Dashboardstudent() {
@@ -37,8 +35,6 @@ function Dashboardstudent() {
       <div className="dashboard-grid">
         {/* StudentLookup contains the Lab 7 form, request, state, and result.
             The dashboard imports and places it like any other React component. */}
-        <AllRecords />
-        <StudentRecords/>
         <StudentLookup />
         <WeatherCard />
         <GpaCalculator/>

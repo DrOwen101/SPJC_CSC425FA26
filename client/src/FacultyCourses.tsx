@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { listCourses, courseError, type Course } from './CourseAPI'
+import { listCourseSections, courseSectionError, type CourseSection } from './courseSectionsAPI'
 import {getFaculty} from './facultyAPI'
 // I want this card to SELECT every course that the provided instructor name is teaching
 //I used All Records as a base
@@ -11,9 +11,8 @@ type CourseCardProps = {
 export default function FacultyCoures({id,refreshKey=0}:CourseCardProps)  {
     const labelId = useId()
     const [facultyID, setFacultyID] = useState('')
-    const [result, setResult] = useState<Course[]>([])
-    const [displayedCourses, setDisplayedCourses] = useState<Course[]>([])
-    const [refreshCount, setRefreshCount] = useState(0)
+    const [result, setResult] = useState<CourseSection[]>([])
+    const [displayedCourses, setDisplayedCourses] = useState<CourseSection[]>([])
     const [busy, setBusy] = useState(true)
     const [error, setError] = useState('')
     const [inputError, setInputError] = useState('')
@@ -27,7 +26,7 @@ export default function FacultyCoures({id,refreshKey=0}:CourseCardProps)  {
       // Define an async function inside the effect so the effect can return cleanup.
       async function loadCourses() {
         try {
-          const records = await listCourses(controller.signal)
+          const records = await listCourseSections(controller.signal)
           if (controller.signal.aborted) return
   
           // Updating state tells React to display the returned students.
@@ -37,7 +36,7 @@ export default function FacultyCoures({id,refreshKey=0}:CourseCardProps)  {
           if (controller.signal.aborted) return
   
           setResult([])
-          setError(courseError(error))
+          setError(courseSectionError(error))
         } finally {
           if (!controller.signal.aborted) {
             setBusy(false)
@@ -45,7 +44,7 @@ export default function FacultyCoures({id,refreshKey=0}:CourseCardProps)  {
         }
       }
     void loadCourses()
-    return () => controller.abort()}, [refreshKey, refreshCount])
+    return () => controller.abort()}, [refreshKey])
     
   async function restrictCourses(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()

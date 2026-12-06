@@ -1,6 +1,7 @@
 import express from 'express'
 import { pool } from './db.js'
 import { createStudentRecordsData } from './studentRecordsData.js'
+import { requireRole } from './auth.js'
 
 function invalid(message) {
   return Object.assign(new Error(message), { status: 400, code: 'INVALID_INPUT' })
@@ -51,24 +52,24 @@ export function createStudentRecordsRouter(database = pool) {
   router.get('/academic-terms', async (_request, response) => {
     response.json({ academicTerms: await data.listAcademicTerms() })
   })
-  router.get('/students', async (_request, response) => {
+  router.get('/students', requireRole('admin', 'faculty'), async (_request, response) => {
     response.json({ students: await data.listStudents() })
   })
-  router.get('/students/:id', async (request, response) => {
+  router.get('/students/:id', requireRole('admin', 'faculty'), async (request, response) => {
     const student = await data.getStudent(parseId(request.params.id))
     if (!student) return response.status(404).json({ error: 'NOT_FOUND', message: 'Student not found.' })
     response.json({ student })
   })
-  router.post('/students', async (request, response) => {
+  router.post('/students', requireRole('admin'), async (request, response) => {
     const student = await data.createStudent(validateStudent(request.body))
     response.location(`${request.baseUrl}/students/${student.id}`).status(201).json({ student })
   })
-  router.put('/students/:id', async (request, response) => {
+  router.put('/students/:id', requireRole('admin', 'faculty'), async (request, response) => {
     const student = await data.updateStudent(parseId(request.params.id), validateStudent(request.body))
     if (!student) return response.status(404).json({ error: 'NOT_FOUND', message: 'Student not found.' })
     response.json({ student })
   })
-  router.delete('/students/:id', async (request, response) => {
+  router.delete('/students/:id', requireRole('admin'), async (request, response) => {
     if (!await data.deleteStudent(parseId(request.params.id))) {
       return response.status(404).json({ error: 'NOT_FOUND', message: 'Student not found.' })
     }

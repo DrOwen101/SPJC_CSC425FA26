@@ -130,14 +130,12 @@ export default function StudentRecords({ id, selection, onChange }: StudentRecor
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!selected) return
     await runStudentAction(async () => {
-      let saved: StudentRecord
-      if (selected) {
-        saved = await updateStudentRecord(selected.id, draft)
-      } 
+      const saved = await updateStudentRecord(selected.id, draft)
       selectStudent(saved)
       onChange?.()
-      setMessage(`${selected ? 'Updated' : 'Created'} student #${saved.id}. Retrieve by ID to read it again.`)
+      setMessage(`Updated student #${saved.id}. Retrieve by ID to read it again.`)
     })
   }
 
@@ -189,7 +187,7 @@ export default function StudentRecords({ id, selection, onChange }: StudentRecor
               
           </div>
           <div className="records-actions">
-            <button type="submit" disabled={majors.length === 0 || academicTerms.length === 0}>{selected ? 'Save changes' : 'Create student'}</button>
+            <button type="submit" disabled={!selected || majors.length === 0 || academicTerms.length === 0}>Save changes</button>
           </div>
             
         </fieldset>

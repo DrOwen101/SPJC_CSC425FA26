@@ -35,6 +35,7 @@ const origin = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const api = axios.create({
   baseURL: `${origin}/api/dashboard`,
   timeout: 15000,
+  withCredentials: true,
 })
 
 //Checks that it is an object

@@ -1,4 +1,12 @@
 import axios from 'axios'
+export type FacultyInput = {
+  employee_number: string
+  first_name: string
+  last_name: string
+  email: string
+  isActive: boolean
+}
+
 export type Faculty ={
     id: number
     employee_number : string
@@ -12,6 +20,7 @@ const origin = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const api = axios.create({
   baseURL: `${origin}/api/dashboard`,
   timeout: 15000,
+  withCredentials: true,
 })
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -48,6 +57,19 @@ export async function listFaculty(signal?: AbortSignal): Promise<Faculty[]> {
 export async function getFaculty(id: number, signal?: AbortSignal): Promise<Faculty> {
   const response = await api.get<unknown>(`/faculty/${id}`, { signal })
   return readFaculty(response.data)
+}
+export async function createFaculty(faculty: FacultyInput): Promise<Faculty> {
+  const response = await api.post<unknown>('/faculty', faculty)
+  return readFaculty(response.data)
+}
+
+export async function updateFaculty(id: number, faculty: FacultyInput): Promise<Faculty> {
+  const response = await api.put<unknown>(`/faculty/${id}`, faculty)
+  return readFaculty(response.data)
+}
+
+export async function deleteFaculty(id: number): Promise<void> {
+  await api.delete(`/faculty/${id}`)
 }
 
 export function facultyError(error: unknown): string {

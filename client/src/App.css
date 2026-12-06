@@ -155,6 +155,69 @@ p {
   text-decoration: underline;
   background: #06472a;
 }
+.navbar-links button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .6rem 1rem;
+  border: 2px solid white;
+  border-radius: .5rem;
+  color: white;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.navbar-links button:hover {
+  background: #06472a;
+}
+.auth-page {
+  min-height: calc(100vh - 84px);
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: #f3faf5;
+}
+.auth-form {
+  width: min(100%, 28rem);
+  display: grid;
+  gap: .75rem;
+  padding: 2rem;
+  border: 1px solid #b2ccbd;
+  border-radius: .75rem;
+  background: white;
+  box-shadow: 0 4px 14px rgb(7 92 53 / 8%);
+}
+.auth-form h1 {
+  font-size: 1.8rem;
+}
+.auth-form label {
+  font-weight: 700;
+}
+.auth-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: .65rem .75rem;
+  border: 1px solid #568069;
+  border-radius: .4rem;
+  font: inherit;
+}
+.auth-form button {
+  min-height: 44px;
+  margin-top: .5rem;
+  padding: .65rem 1rem;
+  border: 1px solid #075c35;
+  border-radius: .4rem;
+  color: white;
+  background: #075c35;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.auth-form button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
 
 /* .dashboard is shared by each role's <main>. A capped width keeps text
    readable; auto margins center the content on wide screens. */
@@ -422,4 +485,62 @@ main, .dashboard-card {
   .dashboard-card, .status-label {
     border: 1px solid CanvasText;
   }
+}
+
+.student-records-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.records-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: system-ui, sans-serif;
+  color: #24292f;
+}
+
+.records-table th,
+.records-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #d8dee4;
+  text-align: left;
+}
+
+.records-table th {
+  background: #f6f8fa;
+  font-weight: 600;
+}
+.report-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #d8dee4;
+  border-radius: .5rem;
+  background: white;
+}
+.report-table caption {
+  padding: .75rem 1rem;
+  color: #123524;
+  font-weight: 700;
+  text-align: left;
+}
+.report-table thead th {
+  color: #123524;
+  background: #e0f2e7;
+}
+.report-table tbody tr:nth-child(even) {
+  background: #f6f8fa;
+}
+.report-table tbody tr:hover {
+  background: #eef5ff;
+}
+.report-table tbody th {
+  font-weight: 550;
+}
+.report-table td:last-child {
+  width: 7rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }

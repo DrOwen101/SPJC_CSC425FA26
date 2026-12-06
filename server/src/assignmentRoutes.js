@@ -1,6 +1,7 @@
 import express from 'express'
 import { pool } from './db.js'
 import { createAssignmentData } from './AssignmentData.js'
+import { requireRole } from './auth.js'
 
 function invalid(message) {
   return Object.assign(new Error(message), { status: 400 })
@@ -29,35 +30,35 @@ export function createAssignmentRouter(database=pool){
     }
   }
 
-  router.get('/status', async (_request, response) => {
+  router.get('/status', requireRole('faculty', 'admin'), async (_request, response) => {
     const assignments = await data.listAssignments()
     response.json({ status: 'ok', service: 'Assignment API', assignmentCount: assignments.length })
   })
 
-  router.get('/assignments', async(request, response) =>{
+  router.get('/assignments', requireRole('faculty', 'admin'), async(request, response) =>{
     response.json({ assignments: await data.listAssignments() })
   })
 
-  router.post('/assignments', async (request, response) => {
+  router.post('/assignments', requireRole('faculty', 'admin'), async (request, response) => {
     const assignment = await data.createAssignment(validateAssignment(request.body))
     response.status(201).json({ assignment })
   })
 
-  router.put('/assignments/:id', async (request, response) => {
+  router.put('/assignments/:id', requireRole('faculty', 'admin'), async (request, response) => {
     if (!/^[1-9]\d*$/.test(request.params.id)) throw invalid('Assignment ID must be a positive integer.')
     const assignment = await data.updateAssignment(Number(request.params.id), validateAssignment(request.body))
     if (!assignment) return response.status(404).json({ error: 'NOT_FOUND', message: 'Assignment not found.' })
     response.json({ assignment })
   })
 
-  router.get('/assignments/:id',async(request,response)=>{
+  router.get('/assignments/:id', requireRole('faculty', 'admin'), async(request,response)=>{
     if (!/^\d+$/.test(request.params.id)) throw invalid('Assignment ID must be a positive integer.')
         const assignment = await data.getAssignment(Number(request.params.id))
         if (!assignment) return response.status(404).json({ error: 'NOT_FOUND', message: 'Assignment not found.' })
         response.json({ assignment })
   })
 
-  router.delete('/assignments/:id', async (request, response) => {
+  router.delete('/assignments/:id', requireRole('faculty', 'admin'), async (request, response) => {
     if (!/^[1-9]\d*$/.test(request.params.id)) throw invalid('Assignment ID must be a positive integer.')
     const deleted = await data.deleteAssignment(Number(request.params.id))
     if (!deleted) return response.status(404).json({ error: 'NOT_FOUND', message: 'Assignment not found.' })

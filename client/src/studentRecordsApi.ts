@@ -37,6 +37,7 @@ const origin = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const api = axios.create({
   baseURL: `${origin}/api/dashboard`,
   timeout: 15000,
+  withCredentials: true,
 })
 
 // These checks validate actual JSON. TypeScript types alone cannot validate

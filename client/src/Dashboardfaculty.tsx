@@ -1,4 +1,3 @@
-import AllRecords from './AllRecords';
 import StudentLookup from './StudentLookup';
 import StudentRecords from './StudentRecordsFaculty';
 import FacultyCourses from './FacultyCourses';

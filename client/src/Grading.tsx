@@ -1,11 +1,11 @@
 import { useEffect, useId, useState, type SubmitEvent } from 'react'
 import {
-  createAssignment, deleteAssignment, getAssignment, getSubmission, listAssignments, listSubmissions,
-  assignmentError, submissionError, updateAssignment, updateSubmission,
-  type Assignment, type AssignmentDraft, type Submission
+  createAssignment, deleteAssignment, getAssignment, listAssignments,
+  assignmentError, updateAssignment,
+  type Assignment, type AssignmentDraft
 } from './gradingAPI.ts'
 import { getFaculty } from './facultyAPI'
-import { getCourse } from './CourseAPI'
+import { getCourseSection } from './courseSectionsAPI'
 
 function toDateTimeLocal(value: string): string {
   const date = new Date(value)
@@ -29,7 +29,7 @@ function emptyAssignment(): AssignmentDraft {
 async function filterAssignmentsByFaculty(assignments: Assignment[], employeeNumber: string): Promise<Assignment[]> {
   const facultyAssignments = await Promise.all(
     assignments.map(async (assignment) => {
-      const courseSection = await getCourse(assignment.section_id)
+      const courseSection = await getCourseSection(assignment.section_id)
       const faculty = await getFaculty(courseSection.instructor_id)
       return { assignment, faculty }
     })
@@ -51,11 +51,9 @@ export default function Grading({ id, selection, onChange }: AssignmentProp) {
   const labelId = useId()
   const selectedId = selection?.assignmentID
   const selectionRequest = selection?.requestKey
-  const [submissions, setSubmissions] = useState<Submission[]>([])
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [displayedAssignments, setDisplayedAssignments] = useState<Assignment[]>([])
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null)
-  const [selectedSubmission, setSelectedSubmission] = useState<Submission | null>(null)
   const [draft, setDraft] = useState<AssignmentDraft>(emptyAssignment)
   const [assignmentLookupId, setAssignmentLookupId] = useState('')
   const [busy, setBusy] = useState(true)
@@ -70,7 +68,6 @@ export default function Grading({ id, selection, onChange }: AssignmentProp) {
     setBusy(true)
     setError('')
     setSelectedAssignment(null)
-    setSelectedSubmission(null)
     setDraft(emptyAssignment())
     setConfirmDelete(false)
     setMessage('Loading Assignment records…')
@@ -92,13 +89,6 @@ export default function Grading({ id, selection, onChange }: AssignmentProp) {
           setMessage('Assignments and submissions loaded.')
         }
 
-        try {
-          setSubmissions(await listSubmissions(controller.signal))
-        } catch {
-          if (!controller.signal.aborted) {
-            setMessage('Assignments loaded; submissions are currently unavailable.')
-          }
-        }
       } catch (error) {
         if (controller.signal.aborted) return
 
