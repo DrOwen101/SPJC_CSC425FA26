@@ -8,6 +8,9 @@ import './App.css'
 // A union type restricts role values to these three strings.
 type DashboardRole = 'student' | 'faculty' | 'admin'
 
+// Change this value to preview each role's dashboard access.
+const userStatus: DashboardRole = 'admin'
+
 // Match both page links and section links, so refresh and Back/Forward work.
 // These IDs must match the id attributes in the three dashboard components.
 function getRole(hash: string): DashboardRole | null {
@@ -32,7 +35,14 @@ function App() {
   const [hash, setHash] = useState(() => window.location.hash)
   const activeDashboard = getRole(hash)
   const dashboard = getDashboard(activeDashboard)
-  const contentId = activeDashboard ? `${activeDashboard}-dashboard` : 'center'
+  const isUnauthorized = activeDashboard !== null
+    && userStatus !== 'admin'
+    && activeDashboard !== userStatus
+  const contentId = isUnauthorized
+    ? hash.slice(1)
+    : activeDashboard
+      ? `${activeDashboard}-dashboard`
+      : 'center'
 
   // Subscribe once, then clean up the listener when this component unmounts.
   useEffect(() => {
@@ -67,14 +77,22 @@ function App() {
             and border, so selection is communicated by more than color alone. */}
         <ul className="navbar-links">
           <li><a href="#center" aria-current={activeDashboard === null ? 'page' : undefined}>Home</a></li>
-          <li><a href="#student-dashboard" aria-current={activeDashboard === 'student' ? 'page' : undefined}>Student</a></li>
-          <li><a href="#faculty-dashboard" aria-current={activeDashboard === 'faculty' ? 'page' : undefined}>Faculty</a></li>
-          <li><a href="#admin-dashboard" aria-current={activeDashboard === 'admin' ? 'page' : undefined}>Admin</a></li>
+          {(userStatus === 'student' || userStatus === 'admin') && (
+            <li><a href="#student-dashboard" aria-current={activeDashboard === 'student' ? 'page' : undefined}>Student</a></li>
+          )}
+          {(userStatus === 'faculty' || userStatus === 'admin') && (
+            <li><a href="#faculty-dashboard" aria-current={activeDashboard === 'faculty' ? 'page' : undefined}>Faculty</a></li>
+          )}
+          {userStatus === 'admin' && (
+            <li><a href="#admin-dashboard" aria-current={activeDashboard === 'admin' ? 'page' : undefined}>Admin</a></li>
+          )}
         </ul>
       </nav>
 
       {/* Only one main landmark renders at a time, including on the home page. */}
-      {dashboard ?? (
+      {isUnauthorized ? (
+        <main id={contentId} tabIndex={-1}>user not authorized</main>
+      ) : dashboard ?? (
         <main id="center" aria-labelledby="home-title" tabIndex={-1}>
           <div className="hero">
             <img src={SPJCLogo} className="base" width="170" height="179" alt="SPJC logo" />
