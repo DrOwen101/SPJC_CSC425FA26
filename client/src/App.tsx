@@ -36,11 +36,11 @@ function getRole(hash: string): DashboardRole | null {
 
   const adminSections = [
     'admin-dashboard',
-    'user-management',
-    'course-management',
-    'reports',
-    'admin-alerts',
-    'system-status',
+    'admin-sections',
+    'admin-enrollment-trends',
+    'admin-attendance-concerns',
+    'admin-roster',
+    'admin-grade-summary',
   ]
 
   if (studentSections.includes(id)) return 'student'

@@ -9,6 +9,7 @@ import connectPgSimple from 'connect-pg-simple'
 import { pool } from './db.js'
 import { authRouter, loadSessionUser } from './authRoutes.js'
 import { facultyRouter } from './facultyRoutes.js'
+import { adminRouter } from './adminRoutes.js'
 
 export const app = express()
 
@@ -133,6 +134,7 @@ app.use(loadSessionUser)
 app.use('/api/auth', authRouter)
 
 app.use('/api/faculty', facultyRouter)
+app.use('/api/admin', adminRouter) 
 
 // PostgreSQL backed student CRUD endpoints
 app.use('/api/student-records', studentRecordsRouter)

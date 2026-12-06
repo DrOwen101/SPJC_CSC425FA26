@@ -318,56 +318,221 @@ export function FacultyGrades({ sectionId, onSaved }: Props & { onSaved: () => v
   )
 }
 
-export function FacultySummary({ sectionId, refreshKey }: Props & { refreshKey: number }) {
+export function FacultySummary({
+  sectionId,
+  refreshKey,
+  mode = 'faculty',
+}: Props & {
+  refreshKey: number
+  mode?: 'faculty' | 'admin'
+}) {
   const [rows, setRows] = useState<SummaryRow[]>([])
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [concernsOnly, setConcernsOnly] = useState(false)
+
+  const isAdmin = mode === 'admin'
+
+  const endpoint = isAdmin
+    ? 'http://localhost:3000/api/admin'
+    : API
 
   useEffect(() => {
     setRows([])
     setError('')
-    if (sectionId === null) return
+
+    if (sectionId === null) {
+      setLoading(false)
+      return
+    }
+
     const controller = new AbortController()
+    setLoading(true)
+
     axios.get<{ summary: SummaryRow[] }>(
-      `${API}/sections/${sectionId}/summary`,
-      { ...credentials, signal: controller.signal },
-    ).then(({ data }) => {
-      if (!controller.signal.aborted) setRows(data.summary)
-    }).catch((err) => {
-      if (!axios.isCancel(err)) setError('Unable to load the grade summary.')
-    })
+      `${endpoint}/sections/${sectionId}/summary`,
+      {
+        ...credentials,
+        signal: controller.signal,
+      }
+    )
+      .then(({ data }) => {
+        if (!controller.signal.aborted) {
+          setRows(data.summary)
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError('Unable to load the grade summary.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      })
+
     return () => controller.abort()
-  }, [sectionId, refreshKey])
+  }, [sectionId, refreshKey, endpoint])
+
+  const needsReview = rows.filter(
+    (row) =>
+      row.current_percentage !== null &&
+      row.current_percentage < 70
+  )
+
+  const visibleRows =
+    isAdmin && concernsOnly ? needsReview : rows
+
+  const sectionName = isAdmin
+    ? 'admin-grade-summary'
+    : 'grade-summary'
 
   return (
-    <section id="grade-summary" className="dashboard-card student-records"
-      aria-labelledby="summary-heading" tabIndex={-1}>
-      <h2 id="summary-heading">Section Grade Summary</h2>
-      <p>Current percentages use earned / possible points on graded assessments.</p>
-      <p>The letter and 4.0 equivalents reuse the Student GPA scale for demonstration;
-        they are not an official course grade or GPA.</p>
-      {sectionId === null ? <p>Select an assigned section above.</p> : (
+    <section
+      id={sectionName}
+      className="dashboard-card student-records"
+      aria-labelledby={`${sectionName}-heading`}
+      tabIndex={-1}
+    >
+      <h2 id={`${sectionName}-heading`}>
+        {isAdmin
+          ? 'Administrative Grade Summary'
+          : 'Section Grade Summary'}
+      </h2>
+
+      <p>
+        Current percentages use earned / possible points
+        on graded assessments.
+      </p>
+
+      <p>
+        The letter and 4.0 equivalents reuse the Student
+        GPA scale for demonstration; they are not an
+        official course grade or GPA.
+      </p>
+
+      {sectionId === null ? (
+        <p>
+          {isAdmin
+            ? 'Select a section above.'
+            : 'Select an assigned section above.'}
+        </p>
+      ) : (
         <>
-          {error && <p className="field-error" role="alert">{error}</p>}
-          {!error && rows.length === 0 && <p>No enrolled students or loading summary.</p>}
-          {rows.length > 0 && (
-            <div className="student-records-table-wrapper">
-              <table className="student-records-table">
-                <thead><tr><th>Student</th><th>Graded items</th><th>Current %</th><th>Letter</th><th>4.0 equivalent</th></tr></thead>
-                <tbody>{rows.map((row) => {
-                  const percent = row.current_percentage
-                  const letter = percent === null ? null : letterFromPercent(percent)
-                  return (
-                    <tr key={row.student_id}>
-                      <td>{row.first_name} {row.last_name}</td>
-                      <td>{row.graded_count}</td>
-                      <td>{percent === null ? 'Not graded' : `${percent.toFixed(2)}%`}</td>
-                      <td>{letter ?? '—'}</td>
-                      <td>{letter === null ? '—' : gradePoints[letter].toFixed(2)}</td>
-                    </tr>
-                  )
-                })}</tbody>
-              </table>
-            </div>
+          {loading && (
+            <p role="status">Loading grade summary...</p>
+          )}
+
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          {!loading && !error && (
+            <>
+              {isAdmin && (
+                <>
+                  <p>
+                    Students: {rows.length}
+                    {' | '}
+                    Below 70%: {needsReview.length}
+                    {' | '}
+                    Not graded: {
+                      rows.filter(
+                        (row) => row.current_percentage === null
+                      ).length
+                    }
+                  </p>
+
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={concernsOnly}
+                      onChange={(event) =>
+                        setConcernsOnly(event.target.checked)
+                      }
+                    />
+                    {' '}Show only grades below 70%
+                  </label>
+                </>
+              )}
+
+              {visibleRows.length === 0 ? (
+                <p>No students match the current selection.</p>
+              ) : (
+                <div className="student-records-table-wrapper">
+                  <table className="student-records-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col">Graded items</th>
+                        <th scope="col">Current %</th>
+                        <th scope="col">Letter</th>
+                        <th scope="col">4.0 equivalent</th>
+
+                        {isAdmin && (
+                          <th scope="col">Review status</th>
+                        )}
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {visibleRows.map((row) => {
+                        const percent = row.current_percentage
+
+                        const letter = percent === null
+                          ? null
+                          : letterFromPercent(percent)
+
+                        return (
+                          <tr key={row.student_id}>
+                            <td>
+                              {row.first_name} {row.last_name}
+                            </td>
+
+                            <td>{row.graded_count}</td>
+
+                            <td>
+                              {percent === null
+                                ? 'Not graded'
+                                : `${percent.toFixed(2)}%`}
+                            </td>
+
+                            <td>{letter ?? '—'}</td>
+
+                            <td>
+                              {letter === null
+                                ? '—'
+                                : gradePoints[letter].toFixed(2)}
+                            </td>
+
+                            {isAdmin && (
+                              <td>
+                                {percent === null
+                                  ? 'Not graded'
+                                  : percent < 70
+                                    ? 'Needs review'
+                                    : 'No flag'}
+                              </td>
+                            )}
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {isAdmin && (
+                <p className="admin-note">
+                  The 70% threshold is a demonstration rule
+                  for academic review, not an official
+                  institutional policy.
+                </p>
+              )}
+            </>
           )}
         </>
       )}
