@@ -94,6 +94,9 @@
 .class-rosters-save-message-success {
   color: #075c35;
 }
+.class-rosters-save-message-warning {
+  color: #8a5b00;
+}
 .class-rosters-save-message-error {
   color: #982525;
 }

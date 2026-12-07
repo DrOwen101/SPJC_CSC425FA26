@@ -1,0 +1,44 @@
+{
+  "classes": [
+    {
+      "courseCode": "CSC 101",
+      "courseTitle": "Introduction to Computing",
+      "creditHours": 3
+    },
+    {
+      "courseCode": "MAT 150",
+      "courseTitle": "College Algebra",
+      "creditHours": 3
+    },
+    {
+      "courseCode": "ENG 101",
+      "courseTitle": "Composition I",
+      "creditHours": 3
+    },
+    {
+      "courseCode": "BIO 101",
+      "courseTitle": "General Biology",
+      "creditHours": 4
+    },
+    {
+      "courseCode": "CSC 125",
+      "courseTitle": "Introduction to Programming",
+      "creditHours": 3
+    },
+    {
+      "courseCode": "MAT 250",
+      "courseTitle": "Calculus I",
+      "creditHours": 4
+    },
+    {
+      "courseCode": "ENG 102",
+      "courseTitle": "Composition II",
+      "creditHours": 3
+    },
+    {
+      "courseCode": "COM 161",
+      "courseTitle": "Public Speaking",
+      "creditHours": 3
+    }
+  ]
+}

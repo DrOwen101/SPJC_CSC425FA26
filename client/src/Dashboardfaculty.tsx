@@ -18,7 +18,7 @@ function Dashboardfaculty() {
           Each href matches a section ID; .dashboard-nav styles the link list. */}
       <nav className="dashboard-nav" aria-label="Faculty sections">
         <ul>
-            <li><a href="#transcript-1">Student Transcripts</a></li>
+            <li><a href="#faculty-transcript">Student Transcripts</a></li>
             <li><a href="#faculty-courses">Courses</a></li>
             <li><a href="#class-rosters">Class Rosters</a></li>
             <li><a href="#grading">Grading</a></li>
@@ -31,7 +31,7 @@ function Dashboardfaculty() {
           Each named section is a card. tabIndex=-1 permits anchor focus without
           adding every card to the Tab sequence; links remain the normal stops. */}
       <div className="dashboard-grid">
-        <TranscriptCardFV id="transcript-1" />
+        <TranscriptCardFV id="faculty-transcript" />
         <ClassRosters />
         <section id="faculty-courses" className="dashboard-card" aria-labelledby="faculty-courses-heading" tabIndex={-1}>
           <h2 id="faculty-courses-heading">Courses</h2>

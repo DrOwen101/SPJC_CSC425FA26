@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
-import { after, before, test } from 'node:test'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { after, before, describe, test } from 'node:test'
 import { app } from '../src/app.js'
 
+describe('server API', { concurrency: false }, () => {
 let server
 let baseURL
 
@@ -154,6 +155,19 @@ test('returns students, terms, and grades for a course code', async () => {
   })
 })
 
+test('serves the independent class catalog', async () => {
+  const response = await fetch(`${baseURL}/api/classes`)
+  assert.equal(response.status, 200)
+  const { classes } = await response.json()
+  assert.equal(classes.length, 8)
+  assert.ok(classes.every((course) =>
+    typeof course.courseCode === 'string'
+    && typeof course.courseTitle === 'string'
+    && typeof course.creditHours === 'number',
+  ))
+  assert.ok(classes.every((course) => !Object.hasOwn(course, 'grade')))
+})
+
 test('returns JSON errors for malformed and unknown course codes', async () => {
   const malformed = await fetch(`${baseURL}/api/rosters/invalid`)
   assert.equal(malformed.status, 400)
@@ -165,7 +179,7 @@ test('returns JSON errors for malformed and unknown course codes', async () => {
 })
 
 test('supports frontend origins and preflight, including error responses', async () => {
-  for (const path of ['/api/students', '/api/transcripts/1001', '/api/transcripts/9999', '/api/transcripts/invalid', '/api/rosters/CSC%20101', '/api/status']) {
+  for (const path of ['/api/students', '/api/classes', '/api/history', '/api/transcripts/1001', '/api/transcripts/9999', '/api/transcripts/invalid', '/api/rosters/CSC%20101', '/api/status']) {
     const response = await fetch(`${baseURL}${path}`, { headers: { Origin: 'http://student-project.example' } })
     assert.equal(response.headers.get('access-control-allow-origin'), '*')
     await response.text()
@@ -188,6 +202,31 @@ test('supports frontend origins and preflight, including error responses', async
   })
   assert.equal(gradePreflight.status, 204)
   assert.match(gradePreflight.headers.get('access-control-allow-methods'), /PATCH/)
+  const deletePreflight = await fetch(`${baseURL}/api/transcripts/1001/courses`, {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://student-project.example', 'Access-Control-Request-Method': 'DELETE' },
+  })
+  assert.equal(deletePreflight.status, 204)
+  assert.match(deletePreflight.headers.get('access-control-allow-methods'), /DELETE/)
+  const enrollPreflight = await fetch(`${baseURL}/api/transcripts/1001/courses`, {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://student-project.example', 'Access-Control-Request-Method': 'POST' },
+  })
+  assert.equal(enrollPreflight.status, 204)
+  assert.match(enrollPreflight.headers.get('access-control-allow-methods'), /POST/)
+  const historyPreflight = await fetch(`${baseURL}/api/history`, {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://student-project.example', 'Access-Control-Request-Method': 'POST' },
+  })
+  assert.equal(historyPreflight.status, 204)
+  assert.match(historyPreflight.headers.get('access-control-allow-methods'), /POST/)
+  const historyRequest = await fetch(`${baseURL}/api/history`, {
+    method: 'POST',
+    headers: { Origin: 'http://student-project.example', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: '' }),
+  })
+  assert.equal(historyRequest.status, 400)
+  assert.equal(historyRequest.headers.get('access-control-allow-origin'), '*')
 })
 
 test('mock status works without PostgreSQL and unsupported write methods remain unavailable', async () => {
@@ -198,4 +237,144 @@ test('mock status works without PostgreSQL and unsupported write methods remain 
   assert.equal(post.status, 404)
   const root = await fetch(baseURL)
   assert.equal((await root.json()).message, 'CSC 425 API')
+})
+
+test('rejects invalid transcript course removals', async () => {
+  const response = await fetch(`${baseURL}/api/transcripts/1001/courses`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ courseCode: 'CSC 999', term: 'Fall 2025' }),
+  })
+  assert.equal(response.status, 404)
+  assert.equal((await response.json()).error, 'COURSE_NOT_FOUND')
+
+  const invalid = await fetch(`${baseURL}/api/transcripts/1001/courses`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ courseCode: 'not a course', term: 'Fall 2025' }),
+  })
+  assert.equal(invalid.status, 400)
+  assert.equal((await invalid.json()).error, 'INVALID_COURSE_REMOVAL')
+})
+
+test('enrolls a student from the class catalog and recalculates GPA', async () => {
+  const transcriptURL = `${baseURL}/api/transcripts/1001`
+  const originalResponse = await fetch(transcriptURL)
+  const original = await originalResponse.json()
+
+  try {
+    const response = await fetch(`${transcriptURL}/courses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseCode: 'CSC 125', term: 'Fall 2025', grade: 'B' }),
+    })
+    assert.equal(response.status, 200)
+    const updated = await response.json()
+    const fall = updated.semesters.find((semester) => semester.term === 'Fall 2025')
+    const course = fall.courses.find((item) => item.courseCode === 'CSC 125')
+    assert.deepEqual(course, {
+      courseCode: 'CSC 125',
+      courseTitle: 'Introduction to Programming',
+      creditHours: 3,
+      grade: 'B',
+    })
+    assert.equal(fall.creditsAttempted, 16)
+    assert.equal(fall.creditsEarned, 16)
+    assert.equal(fall.gpa, 3.38)
+    assert.equal(updated.summary.cumulativeGPA, 2.86)
+
+    const duplicate = await fetch(`${transcriptURL}/courses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseCode: 'CSC 125', term: 'Fall 2025', grade: 'A' }),
+    })
+    assert.equal(duplicate.status, 409)
+    assert.equal((await duplicate.json()).error, 'COURSE_ALREADY_ENROLLED')
+  } finally {
+    const restore = await fetch(`${transcriptURL}/courses`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseCode: 'CSC 125', term: 'Fall 2025' }),
+    })
+    assert.equal(restore.status, 200)
+    assert.deepEqual(await restore.json(), original)
+  }
+})
+
+test('unenrolls a student from a course, recalculates GPA, and persists the transcript', async () => {
+  const transcriptFile = new URL('../src/data/transcripts.json', import.meta.url)
+  const originalContents = readFileSync(transcriptFile, 'utf8')
+
+  try {
+    const response = await fetch(`${baseURL}/api/transcripts/1001/courses`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ courseCode: 'CSC 101', term: 'Fall 2025' }),
+    })
+    assert.equal(response.status, 200)
+    const updated = await response.json()
+    const fall = updated.semesters.find((semester) => semester.term === 'Fall 2025')
+    assert.ok(fall)
+    assert.equal(fall.courses.some((course) => course.courseCode === 'CSC 101'), false)
+
+    const gradePoints = { A: 4, B: 3, C: 2, D: 1, F: 0 }
+    const expectedAttempted = fall.courses.reduce((total, course) => total + course.creditHours, 0)
+    const expectedQuality = fall.courses.reduce((total, course) => total + course.creditHours * gradePoints[course.grade], 0)
+    assert.equal(fall.creditsAttempted, expectedAttempted)
+    assert.equal(fall.gpa, Number((expectedQuality / expectedAttempted).toFixed(2)))
+
+    const persistedData = JSON.parse(readFileSync(transcriptFile, 'utf8'))
+    const persistedStudent = persistedData.students.find((student) => student.studentID === '1001')
+    assert.deepEqual(persistedStudent, updated)
+
+    const classCatalog = JSON.parse(readFileSync(new URL('../src/data/classes.json', import.meta.url), 'utf8'))
+    assert.ok(classCatalog.classes.some((course) => course.courseCode === 'CSC 101'))
+
+    const rosterResponse = await fetch(`${baseURL}/api/rosters/${encodeURIComponent('CSC 101')}`)
+    const roster = await rosterResponse.json()
+    assert.equal(roster.students.some((student) => student.studentID === '1001' && student.term === 'Fall 2025'), false)
+  } finally {
+    writeFileSync(transcriptFile, originalContents, 'utf8')
+  }
+})
+
+test('appends history entries with an ISO timestamp and persists them', async () => {
+  const historyFile = new URL('../src/data/history.json', import.meta.url)
+  const originalContents = readFileSync(historyFile, 'utf8')
+  const beforeResponse = await fetch(`${baseURL}/api/history`)
+  assert.equal(beforeResponse.status, 200)
+  const beforeHistory = await beforeResponse.json()
+  assert.ok(Array.isArray(beforeHistory.entries))
+  const invalid = await fetch(`${baseURL}/api/history`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: '  ' }),
+  })
+  assert.equal(invalid.status, 400)
+  assert.equal((await invalid.json()).error, 'INVALID_HISTORY_ENTRY')
+
+  try {
+    const response = await fetch(`${baseURL}/api/history`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '  Updated student record  ' }),
+    })
+    assert.equal(response.status, 201)
+    const entry = await response.json()
+    assert.equal(entry.message, 'Updated student record')
+    assert.ok(Number.isFinite(Date.parse(entry.timestamp)))
+    assert.match(entry.timestamp, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+
+    const persistedHistory = JSON.parse(readFileSync(historyFile, 'utf8'))
+    assert.deepEqual(persistedHistory.entries.at(-1), entry)
+
+    const listResponse = await fetch(`${baseURL}/api/history`)
+    assert.equal(listResponse.status, 200)
+    const historyList = await listResponse.json()
+    assert.equal(historyList.entries.length, beforeHistory.entries.length + 1)
+    assert.deepEqual(historyList.entries.at(-1), entry)
+  } finally {
+    writeFileSync(historyFile, originalContents, 'utf8')
+  }
+})
 })

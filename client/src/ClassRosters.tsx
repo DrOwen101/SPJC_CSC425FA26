@@ -1,7 +1,8 @@
 import { useEffect, useId, useState, type SubmitEvent } from 'react'
 import axios from 'axios'
 import './ClassRosters.css'
-import { isTranscript } from './transcriptApi'
+import { isTranscript, notifyTranscriptUpdated, TRANSCRIPT_UPDATED_EVENT } from './transcriptApi'
+import { updateHistory } from './historyApi'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
   || `${window.location.protocol}//${window.location.hostname}:3000`
@@ -49,11 +50,16 @@ function getStudentKey(student: Pick<RosterStudent, 'studentID' | 'term'>) {
   return `${student.studentID}-${student.term}`
 }
 
-function ClassRosters() {
+type ClassRostersProps = {
+  id?: string
+}
+
+function ClassRosters({ id = 'class-rosters' }: ClassRostersProps) {
   const labelId = useId()
   const [classCode, setClassCode] = useState('')
   const [inputError, setInputError] = useState('')
   const [request, setRequest] = useState<{ courseCode: string } | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [result, setResult] = useState({
     roster: null as CourseRoster | null,
     isLoading: false,
@@ -61,8 +67,17 @@ function ClassRosters() {
   })
   const [gradeDrafts, setGradeDrafts] = useState<Record<string, string>>({})
   const [savingKey, setSavingKey] = useState('')
-  const [saveMessages, setSaveMessages] = useState<Record<string, { type: 'saving' | 'success' | 'error'; text: string }>>({})
+  const [saveMessages, setSaveMessages] = useState<Record<string, { type: 'saving' | 'success' | 'warning' | 'error'; text: string }>>({})
   const { roster, isLoading, error } = result
+
+  useEffect(() => {
+    function handleTranscriptUpdate() {
+      setRefreshKey((current) => current + 1)
+    }
+
+    window.addEventListener(TRANSCRIPT_UPDATED_EVENT, handleTranscriptUpdate)
+    return () => window.removeEventListener(TRANSCRIPT_UPDATED_EVENT, handleTranscriptUpdate)
+  }, [])
 
   useEffect(() => {
     if (!request) return
@@ -111,7 +126,7 @@ function ClassRosters() {
 
     void getRoster()
     return () => controller.abort()
-  }, [request])
+  }, [request, refreshKey])
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -155,6 +170,7 @@ function ClassRosters() {
         throw new Error('The grade service response did not include the updated course.')
       }
 
+      notifyTranscriptUpdated()
       setResult((current) => current.roster
         ? {
             ...current,
@@ -174,9 +190,22 @@ function ClassRosters() {
       setGradeDrafts((current) => ({ ...current, [key]: updatedCourse.grade }))
       setSaveMessages((current) => ({
         ...current,
+        [key]: { type: 'saving', text: 'Grade saved; recording history…' },
+      }))
+      let historyWarning = ''
+      try {
+        await updateHistory(
+          `Updated grade for ${student.firstName} ${student.lastName} in ${updatedCourse.courseTitle}. Was ${student.grade}, now ${updatedCourse.grade}.`,
+        )
+      } catch (historyError) {
+        const detail = historyError instanceof Error ? historyError.message : 'Unknown history error.'
+        historyWarning = `Grade saved, but history logging failed: ${detail}`
+      }
+      setSaveMessages((current) => ({
+        ...current,
         [key]: {
-          type: 'success',
-          text: `Saved.`,
+          type: historyWarning ? 'warning' : 'success',
+          text: historyWarning || 'Saved.',
         },
       }))
     } catch (saveError) {
@@ -204,7 +233,7 @@ function ClassRosters() {
 
   return (
     <section
-      id="class-rosters"
+      id={id}
       className="dashboard-card class-rosters"
       aria-labelledby="class-rosters-heading"
       tabIndex={-1}

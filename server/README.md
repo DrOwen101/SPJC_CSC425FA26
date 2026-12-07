@@ -36,6 +36,8 @@ Replace `BASE_URL` with your server address, such as `http://localhost:3000` whe
 | GET | `BASE_URL/api/transcripts?studentID=1001` | The same transcript using a query parameter |
 | GET | `BASE_URL/api/rosters/CSC%20101` | Students, terms, and grades for a course code |
 | PATCH | `BASE_URL/api/transcripts/1001/grades` | Change one course grade and recalculate transcript totals |
+| GET | `BASE_URL/api/history` | History entries with timestamps and messages |
+| POST | `BASE_URL/api/history` | Append a timestamped history message |
 | GET | `BASE_URL/api/status` | API availability and student count |
 
 | studentID | Fictional student | Major |
@@ -66,6 +68,20 @@ curl -X PATCH http://localhost:3000/api/transcripts/1001/grades \
 ```
 
 Grades must be `A`, `B`, `C`, `D`, or `F`. The server saves the updated value to `src/data/transcripts.json`, recalculates the term GPA and credits and the cumulative GPA and credits, and returns the updated transcript. The term is required to distinguish repeated course codes.
+
+## Update history
+
+`POST /api/history` appends a short message and a server-generated ISO 8601 UTC timestamp to [`src/data/history.json`](src/data/history.json). `GET /api/history` returns all entries. Send a JSON body such as `{"message":"Updated student record"}`. Messages must contain 1-280 characters after trimming.
+
+The shared frontend helper in [`client/src/historyApi.ts`](../client/src/historyApi.ts) can be imported by any card:
+
+```ts
+import { updateHistory } from './historyApi'
+
+await updateHistory('Short message')
+```
+
+Transcript grade, enrollment, and drop actions call this helper. The Admin Alerts card displays the history entries newest-first.
 
 ## Hard-coded student lookup data
 

@@ -114,6 +114,86 @@
 .transcript-card thead {
   background: #e0f2e7;
 }
+.transcript-card .transcript-card-action-column {
+  width: 1%;
+  padding: .35rem;
+  white-space: nowrap;
+}
+.transcript-card-delete {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: .35rem;
+  color: white;
+  background: #b42318;
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.transcript-card-delete:hover:not(:disabled) {
+  background: #8f1c13;
+}
+.transcript-card-delete:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+.transcript-card-enroll-button,
+.transcript-card-enrollment-actions button {
+  min-height: 44px;
+  padding: .55rem .85rem;
+  border: 1px solid #075c35;
+  border-radius: .45rem;
+  color: white;
+  background: #075c35;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.transcript-card-enroll-button:hover:not(:disabled),
+.transcript-card-enrollment-actions button:hover:not(:disabled) {
+  background: #06482a;
+}
+.transcript-card-enroll-button:disabled,
+.transcript-card-enrollment-actions button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+.transcript-card-enrollment-form {
+  display: flex;
+  max-width: 32rem;
+  flex-direction: column;
+  gap: .4rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: .5rem;
+  background: #e0f2e7;
+}
+.transcript-card-enrollment-form label {
+  margin-top: .35rem;
+}
+.transcript-card-enrollment-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .65rem;
+  border: 1px solid #568069;
+  border-radius: .4rem;
+  color: #123524;
+  background: white;
+  font: inherit;
+}
+.transcript-card-enrollment-form .transcript-card-help {
+  margin: 0;
+}
+.transcript-card-enrollment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin-top: .5rem;
+}
 .transcript-card .transcript-card-term-summary {
   font-size: .9rem;
 }

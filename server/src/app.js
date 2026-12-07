@@ -45,13 +45,19 @@ const mockStudents = [
 // The earlier transcript exercise keeps its course/grade fixtures in JSON.
 // It also works without a database. /api/students uses only the array above.
 const transcriptsFile = new URL('./data/transcripts.json', import.meta.url)
+const classesFile = new URL('./data/classes.json', import.meta.url)
+const historyFile = new URL('./data/history.json', import.meta.url)
 const { students: transcripts } = JSON.parse(readFileSync(transcriptsFile, 'utf8'))
+const { classes } = JSON.parse(readFileSync(classesFile, 'utf8'))
+const { entries: historyEntries } = JSON.parse(readFileSync(historyFile, 'utf8'))
 const gradePoints = { A: 4, B: 3, C: 2, D: 1, F: 0 }
+const maxHistoryMessageLength = 280
 
 // Only the fictional API allows requests from any frontend origin.
 const teachingApi = express.Router()
-teachingApi.use(['/status', '/students', '/rosters'], cors({ methods: ['GET', 'HEAD', 'OPTIONS'] }))
-teachingApi.use('/transcripts', cors({ methods: ['GET', 'HEAD', 'OPTIONS', 'PATCH'] }))
+teachingApi.use(['/status', '/students', '/rosters', '/classes'], cors({ methods: ['GET', 'HEAD', 'OPTIONS'] }))
+teachingApi.use('/transcripts', cors({ methods: ['GET', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'DELETE'] }))
+teachingApi.use('/history', cors({ methods: ['GET', 'HEAD', 'OPTIONS', 'POST'] }))
 teachingApi.use(express.json())
 
 teachingApi.get('/status', (_request, response) => {
@@ -63,6 +69,51 @@ teachingApi.get('/students', (_request, response) => {
   // StudentLookup selects the matching full name from this returned array.
   response.json({ students: mockStudents })
 })
+
+teachingApi.get('/classes', (_request, response) => {
+  response.json({ classes })
+})
+
+teachingApi.get('/history', (_request, response) => {
+  response.json({ entries: historyEntries })
+})
+
+function updateHistory(request, response) {
+  const body = request.body
+  if (
+    typeof body !== 'object'
+    || body === null
+    || Array.isArray(body)
+    || typeof body.message !== 'string'
+    || !body.message.trim()
+    || body.message.trim().length > maxHistoryMessageLength
+  ) {
+    return response.status(400).json({
+      error: 'INVALID_HISTORY_ENTRY',
+      message: `Provide a short message of 1-${maxHistoryMessageLength} characters.`,
+    })
+  }
+
+  const entry = {
+    timestamp: new Date().toISOString(),
+    message: body.message.trim(),
+  }
+  const updatedEntries = [...historyEntries, entry]
+  try {
+    writeFileSync(historyFile, `${JSON.stringify({ entries: updatedEntries }, null, 2)}\n`, 'utf8')
+  } catch (error) {
+    console.error('Failed to persist history entry:', error)
+    return response.status(500).json({
+      error: 'HISTORY_SAVE_FAILED',
+      message: 'Unable to save the history entry.',
+    })
+  }
+
+  historyEntries.push(entry)
+  return response.status(201).json(entry)
+}
+
+teachingApi.post('/history', updateHistory)
 
 function getCourseRoster(request, response) {
   const requestedCode = request.params.courseCode
@@ -131,6 +182,23 @@ function getTranscript(request, response) {
 
 teachingApi.get('/transcripts', getTranscript)
 teachingApi.get('/transcripts/:studentID', getTranscript)
+
+function saveTranscriptUpdate(studentIndex, updatedTranscript, response) {
+  const updatedTranscripts = transcripts.slice()
+  updatedTranscripts[studentIndex] = updatedTranscript
+  try {
+    writeFileSync(transcriptsFile, `${JSON.stringify({ students: updatedTranscripts }, null, 2)}\n`, 'utf8')
+  } catch (error) {
+    console.error('Failed to persist mock transcript update:', error)
+    return response.status(500).json({
+      error: 'TRANSCRIPT_SAVE_FAILED',
+      message: 'Unable to save the updated transcript.',
+    })
+  }
+
+  transcripts[studentIndex] = updatedTranscript
+  return response.json(updatedTranscript)
+}
 
 function recalculateTranscript(transcript) {
   let totalAttempted = 0
@@ -234,23 +302,156 @@ function updateTranscriptGrade(request, response) {
   course.grade = normalizedGrade
   recalculateTranscript(updatedTranscript)
 
-  const updatedTranscripts = transcripts.slice()
-  updatedTranscripts[studentIndex] = updatedTranscript
-  try {
-    writeFileSync(transcriptsFile, `${JSON.stringify({ students: updatedTranscripts }, null, 2)}\n`, 'utf8')
-  } catch (error) {
-    console.error('Failed to persist mock transcript grade update:', error)
-    return response.status(500).json({
-      error: 'TRANSCRIPT_SAVE_FAILED',
-      message: 'Unable to save the updated transcript.',
-    })
-  }
-
-  transcripts[studentIndex] = updatedTranscript
-  return response.json(updatedTranscript)
+  return saveTranscriptUpdate(studentIndex, updatedTranscript, response)
 }
 
 teachingApi.patch('/transcripts/:studentID/grades', updateTranscriptGrade)
+
+function enrollTranscriptCourse(request, response) {
+  const { studentID } = request.params
+  if (!/^\d{4}$/.test(studentID)) {
+    return response.status(400).json({
+      error: 'INVALID_STUDENT_ID',
+      message: 'Provide a four-digit studentID.',
+    })
+  }
+
+  const body = request.body
+  if (
+    typeof body !== 'object'
+    || body === null
+    || Array.isArray(body)
+    || typeof body.courseCode !== 'string'
+    || !/^[A-Z]{3}\s+\d{3}$/i.test(body.courseCode.trim())
+    || typeof body.term !== 'string'
+    || !body.term.trim()
+    || typeof body.grade !== 'string'
+    || !Object.hasOwn(gradePoints, body.grade.trim().toUpperCase())
+  ) {
+    return response.status(400).json({
+      error: 'INVALID_COURSE_ENROLLMENT',
+      message: 'Provide a valid courseCode, term, and grade from A, B, C, D, or F.',
+    })
+  }
+
+  const courseCode = body.courseCode.trim().replace(/\s+/g, ' ').toUpperCase()
+  const term = body.term.trim()
+  const grade = body.grade.trim().toUpperCase()
+  const studentIndex = transcripts.findIndex((student) => student.studentID === studentID)
+  if (studentIndex === -1) {
+    return response.status(404).json({
+      error: 'STUDENT_NOT_FOUND',
+      message: `No mock student was found with studentID ${studentID}.`,
+    })
+  }
+
+  const catalogCourse = classes.find((course) => course.courseCode.toUpperCase() === courseCode)
+  if (!catalogCourse) {
+    return response.status(404).json({
+      error: 'COURSE_NOT_FOUND',
+      message: `No catalog class was found with courseCode ${courseCode}.`,
+    })
+  }
+
+  const currentTranscript = transcripts[studentIndex]
+  const semester = currentTranscript.semesters.find((item) => item.term === term)
+  if (!semester) {
+    return response.status(404).json({
+      error: 'TERM_NOT_FOUND',
+      message: `No term was found with name ${term}.`,
+    })
+  }
+  if (semester.courses.some((course) => course.courseCode.toUpperCase() === courseCode)) {
+    return response.status(409).json({
+      error: 'COURSE_ALREADY_ENROLLED',
+      message: `Student ${studentID} is already enrolled in ${courseCode} for ${term}.`,
+    })
+  }
+
+  const updatedTranscript = {
+    ...currentTranscript,
+    semesters: currentTranscript.semesters.map((item) => ({
+      ...item,
+      courses: item.courses.map((course) => ({ ...course })),
+    })),
+    summary: { ...currentTranscript.summary },
+  }
+  const updatedSemester = updatedTranscript.semesters.find((item) => item.term === term)
+  updatedSemester.courses.push({ ...catalogCourse, grade })
+  recalculateTranscript(updatedTranscript)
+
+  return saveTranscriptUpdate(studentIndex, updatedTranscript, response)
+}
+
+teachingApi.post('/transcripts/:studentID/courses', enrollTranscriptCourse)
+
+function deleteTranscriptCourse(request, response) {
+  const { studentID } = request.params
+  if (!/^\d{4}$/.test(studentID)) {
+    return response.status(400).json({
+      error: 'INVALID_STUDENT_ID',
+      message: 'Provide a four-digit studentID.',
+    })
+  }
+
+  const body = request.body
+  if (
+    typeof body !== 'object'
+    || body === null
+    || Array.isArray(body)
+    || typeof body.courseCode !== 'string'
+    || !/^[A-Z]{3}\s+\d{3}$/i.test(body.courseCode.trim())
+    || typeof body.term !== 'string'
+    || !body.term.trim()
+  ) {
+    return response.status(400).json({
+      error: 'INVALID_COURSE_REMOVAL',
+      message: 'Provide a valid courseCode and term in the request body.',
+    })
+  }
+
+  const courseCode = body.courseCode.trim().replace(/\s+/g, ' ').toUpperCase()
+  const term = body.term.trim()
+  const studentIndex = transcripts.findIndex((student) => student.studentID === studentID)
+  if (studentIndex === -1) {
+    return response.status(404).json({
+      error: 'STUDENT_NOT_FOUND',
+      message: `No mock student was found with studentID ${studentID}.`,
+    })
+  }
+
+  const currentTranscript = transcripts[studentIndex]
+  const semesterIndex = currentTranscript.semesters.findIndex((semester) => semester.term === term)
+  if (semesterIndex === -1) {
+    return response.status(404).json({
+      error: 'TERM_NOT_FOUND',
+      message: `No term was found with name ${term}.`,
+    })
+  }
+
+  const semester = currentTranscript.semesters[semesterIndex]
+  const courseIndex = semester.courses.findIndex((course) => course.courseCode.toUpperCase() === courseCode)
+  if (courseIndex === -1) {
+    return response.status(404).json({
+      error: 'COURSE_NOT_FOUND',
+      message: `No course was found with courseCode ${courseCode} in ${term}.`,
+    })
+  }
+
+  const updatedTranscript = {
+    ...currentTranscript,
+    semesters: currentTranscript.semesters.map((item, index) => ({
+      ...item,
+      courses: item.courses.filter((_course, itemIndex) => index !== semesterIndex || itemIndex !== courseIndex),
+    })),
+    summary: { ...currentTranscript.summary },
+  }
+  recalculateTranscript(updatedTranscript)
+
+  return saveTranscriptUpdate(studentIndex, updatedTranscript, response)
+}
+
+teachingApi.delete('/transcripts/:studentID/courses', deleteTranscriptCourse)
 
 
 

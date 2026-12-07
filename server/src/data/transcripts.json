@@ -15,13 +15,13 @@
               "courseCode": "CSC 101",
               "courseTitle": "Introduction to Computing",
               "creditHours": 3,
-              "grade": "B"
+              "grade": "A"
             },
             {
               "courseCode": "MAT 150",
               "courseTitle": "College Algebra",
               "creditHours": 3,
-              "grade": "A"
+              "grade": "F"
             },
             {
               "courseCode": "ENG 101",
@@ -33,12 +33,12 @@
               "courseCode": "BIO 101",
               "courseTitle": "General Biology",
               "creditHours": 4,
-              "grade": "B"
+              "grade": "A"
             }
           ],
           "creditsAttempted": 13,
-          "creditsEarned": 13,
-          "gpa": 3.46
+          "creditsEarned": 10,
+          "gpa": 3.08
         },
         {
           "term": "Spring 2026",
@@ -62,21 +62,21 @@
               "grade": "D"
             },
             {
-              "courseCode": "COM 161",
-              "courseTitle": "Public Speaking",
+              "courseCode": "MAT 150",
+              "courseTitle": "College Algebra",
               "creditHours": 3,
-              "grade": "C"
+              "grade": "A"
             }
           ],
           "creditsAttempted": 13,
           "creditsEarned": 13,
-          "gpa": 2.23
+          "gpa": 2.69
         }
       ],
       "summary": {
         "creditsAttempted": 26,
-        "creditsEarned": 26,
-        "cumulativeGPA": 2.85
+        "creditsEarned": 23,
+        "cumulativeGPA": 2.88
       }
     },
     {

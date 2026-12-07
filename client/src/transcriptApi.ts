@@ -28,6 +28,12 @@ export type Transcript = {
   }
 }
 
+export const TRANSCRIPT_UPDATED_EVENT = 'transcript-updated'
+
+export function notifyTranscriptUpdated() {
+  window.dispatchEvent(new Event(TRANSCRIPT_UPDATED_EVENT))
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
