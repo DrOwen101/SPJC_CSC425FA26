@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "db:lab13": "node db/run-sql.js lab13_admin.sql"
   },
   "dependencies": {
     "cors": "^2.8.5",

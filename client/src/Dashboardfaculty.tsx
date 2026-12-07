@@ -66,7 +66,7 @@ function Dashboardfaculty() {
 
         {user && !isFaculty && (
           <p className="faculty-error faculty-wide" role="alert">
-            You are signed in with a {user.role} account. Faculty features need a faculty account.
+            You are signed in as {user.name} ({user.role}). Faculty features need a faculty account.
           </p>
         )}
         {error && <p className="faculty-error faculty-wide" role="alert">{error}</p>}

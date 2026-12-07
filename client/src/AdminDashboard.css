@@ -1,0 +1,8 @@
+/* Lab 13 admin cards. They reuse the faculty card styles from
+   FacultyDashboard.css; these rules cover what only the admin cards need. */
+.faculty-card input.admin-number {
+  width: 6rem;
+}
+.faculty-card .faculty-row label {
+  margin-top: 0;
+}

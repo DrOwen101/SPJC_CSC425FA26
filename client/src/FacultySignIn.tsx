@@ -5,11 +5,15 @@ import { signIn, signOut, type SignedInUser } from './facultyApi'
 type FacultySignInProps = {
   user: SignedInUser | null
   onChange: (user: SignedInUser | null) => void
+  // Lab 13: the Admin Page reuses this card. `prefix` keeps its element ids
+  // unique and `accountLabel` names the account type it asks for.
+  prefix?: string
+  accountLabel?: string
 }
 
 // Lab 12: demo sign-in. The server checks the token on every faculty request,
 // so this card only decides what the interface shows.
-function FacultySignIn({ user, onChange }: FacultySignInProps) {
+function FacultySignIn({ user, onChange, prefix = 'faculty', accountLabel = 'Faculty' }: FacultySignInProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,8 +44,8 @@ function FacultySignIn({ user, onChange }: FacultySignInProps) {
   }
 
   return (
-    <section id="faculty-sign-in" className="dashboard-card faculty-card faculty-wide" aria-labelledby="faculty-sign-in-heading" tabIndex={-1}>
-      <h2 id="faculty-sign-in-heading">Sign In</h2>
+    <section id={`${prefix}-sign-in`} className="dashboard-card faculty-card faculty-wide" aria-labelledby={`${prefix}-sign-in-heading`} tabIndex={-1}>
+      <h2 id={`${prefix}-sign-in-heading`}>Sign In</h2>
       {user ? (
         <div className="faculty-row">
           <p role="status">Signed in as <strong>{user.name}</strong> ({user.role}).</p>
@@ -49,12 +53,12 @@ function FacultySignIn({ user, onChange }: FacultySignInProps) {
         </div>
       ) : (
         <form className="faculty-form" onSubmit={handleSignIn} noValidate>
-          <p>Faculty features need a faculty account. Demo accounts are listed in server/db/README.md.</p>
-          <label htmlFor="faculty-email">Email</label>
-          <input id="faculty-email" type="email" autoComplete="username" value={email}
+          <p>{accountLabel} features need {/^[aeiou]/i.test(accountLabel) ? 'an' : 'a'} {accountLabel.toLowerCase()} account. Demo accounts are listed in server/db/README.md.</p>
+          <label htmlFor={`${prefix}-email`}>Email</label>
+          <input id={`${prefix}-email`} type="email" autoComplete="username" value={email}
             onChange={(event) => setEmail(event.target.value)} />
-          <label htmlFor="faculty-password">Password</label>
-          <input id="faculty-password" type="password" autoComplete="current-password" value={password}
+          <label htmlFor={`${prefix}-password`}>Password</label>
+          <input id={`${prefix}-password`} type="password" autoComplete="current-password" value={password}
             onChange={(event) => setPassword(event.target.value)} />
           <button type="submit" disabled={busy}>Sign in</button>
           {error && <p className="faculty-error" role="alert">{error}</p>}

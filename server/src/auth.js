@@ -3,6 +3,7 @@ import express from 'express'
 import { pool } from './db.js'
 
 // Lab 12: demo sign-in for faculty-only features.
+// Lab 13: admin accounts sign in here too (administrators table).
 // The browser gets a random token. The database stores only a SHA-256 hash of it,
 // so a leaked sessions table does not let anyone sign in.
 export const authRouter = express.Router()
@@ -11,17 +12,19 @@ const SESSION_HOURS = 8
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex')
 
-// Looks up who is signed in. Every faculty route runs this first.
+// Looks up who is signed in. Every faculty and admin route runs this first.
 export async function requireAuth(request, response, next) {
   try {
     const match = /^Bearer ([a-f0-9]{64})$/.exec(request.get('Authorization') ?? '')
     if (!match) return response.status(401).json({ error: 'Sign in to use this feature.' })
 
     const result = await pool.query(`
-      SELECT u.id, u.role, u.faculty_id AS "facultyId", u.student_id AS "studentId",
-             COALESCE(f.first_name || ' ' || f.last_name, s.first_name || ' ' || s.last_name) AS name
+      SELECT u.id, u.role, u.faculty_id AS "facultyId", u.student_id AS "studentId", u.admin_id AS "adminId",
+             COALESCE(ad.first_name || ' ' || ad.last_name, f.first_name || ' ' || f.last_name,
+                      s.first_name || ' ' || s.last_name) AS name
       FROM student_dashboard.auth_sessions a
       JOIN student_dashboard.app_users u ON u.id = a.user_id
+      LEFT JOIN student_dashboard.administrators ad ON ad.id = u.admin_id
       LEFT JOIN student_dashboard.faculty f ON f.id = u.faculty_id
       LEFT JOIN student_dashboard.students s ON s.id = u.student_id
       WHERE a.token_hash = $1 AND a.expires_at > now() AND u.is_active`, [hashToken(match[1])])
@@ -54,8 +57,11 @@ authRouter.post('/login', async (request, response, next) => {
 
     // crypt() re-hashes the typed password with the stored salt and compares.
     const result = await pool.query(`
-      SELECT u.id, u.role, COALESCE(f.first_name || ' ' || f.last_name, s.first_name || ' ' || s.last_name) AS name
+      SELECT u.id, u.role,
+             COALESCE(ad.first_name || ' ' || ad.last_name, f.first_name || ' ' || f.last_name,
+                      s.first_name || ' ' || s.last_name) AS name
       FROM student_dashboard.app_users u
+      LEFT JOIN student_dashboard.administrators ad ON ad.id = u.admin_id
       LEFT JOIN student_dashboard.faculty f ON f.id = u.faculty_id
       LEFT JOIN student_dashboard.students s ON s.id = u.student_id
       WHERE u.login_email = lower(btrim($1)) AND u.is_active AND u.password_hash = crypt($2, u.password_hash)`,

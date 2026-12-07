@@ -100,3 +100,46 @@ Every `/api/faculty` request needs the header `Authorization: Bearer <token>` fr
 | GET | `/api/faculty/students/search?q=text` | Search students in your sections by name or email | none | 200 `{ students }` |
 
 Sending the same grade again gives the same result, so a grade save that timed out can be retried safely after reloading the roster.
+
+# Lab 13: Admin page
+
+## Setup
+
+Run after `lab12_faculty.sql`. It is safe to run again. The server needs this file too, because sign-in now reads the `administrators` table.
+
+```powershell
+psql -h localhost -U postgres -d csc425_practice -f server/db/lab13_admin.sql
+```
+
+Or, from the `server` folder, run it with the same database settings the server uses in `server/.env`:
+
+```powershell
+npm run db:lab13
+```
+
+It adds the `administrators` table, an `admin_id` link and an `admin` role on `app_users`, and a `capacity` column on `course_sections` (30 seats by default). Existing rows are kept.
+
+## Demo account (fictional, for class demos only)
+
+| Email | Password | Role |
+|---|---|---|
+| jamie.rivera@example.edu | AdminDemo1! | admin |
+
+## Admin endpoints
+
+Every `/api/admin` request needs the header `Authorization: Bearer <token>` from an admin account. No token or an expired token returns **401**. A student or faculty token returns **403**.
+
+| Method | Path | Purpose | Request body | Success |
+|---|---|---|---|---|
+| GET | `/api/admin/users` | Every account with role and status | none | 200 `{ users }` |
+| PATCH | `/api/admin/users/:userId/status` | Activate or deactivate an account. Deactivating ends its sessions | `{ isActive: false }` | 200 `{ user, endedSessions }`, 409 for your own account |
+| GET | `/api/admin/faculty` | Faculty for the instructor list | none | 200 `{ faculty }` |
+| GET | `/api/admin/sections` | Every section | none | 200 `{ sections }` |
+| PUT | `/api/admin/sections/:sectionId` | Set instructor and capacity | `{ instructorId: 2, capacity: 30 }` | 200 `{ section }`, 409 if capacity is below enrollment |
+| GET | `/api/admin/sections/:sectionId/roster` | Students in any section | none | 200 `{ roster }` |
+| GET | `/api/admin/students` | Active students | none | 200 `{ students }` |
+| POST | `/api/admin/sections/:sectionId/enrollments` | Enroll a student | `{ studentId: 4 }` | 201 added, 200 already enrolled, 409 if full or inactive |
+| DELETE | `/api/admin/sections/:sectionId/enrollments/:enrollmentId` | Remove an enrollment | none | 204, 409 if a final grade is posted |
+| GET | `/api/admin/reports/enrollment` | Seats and posted grades for every section | none | 200 `{ sections }` |
+
+The status, section, and enrollment saves can be sent again safely. Sending the same values again gives the same result, and enrolling a student who is already enrolled returns 200 without adding a second row.

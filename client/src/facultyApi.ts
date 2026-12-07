@@ -3,7 +3,7 @@ import { api, setAuthToken } from './apiClient'
 // Lab 12: sign-in and faculty-only requests. The shared Axios client adds the
 // sign-in token to every request, and the server checks it on every route.
 
-export type SignedInUser = { id: number; role: 'student' | 'faculty'; name: string }
+export type SignedInUser = { id: number; role: 'student' | 'faculty' | 'admin'; name: string }
 
 export type Section = {
   id: number

@@ -14,7 +14,7 @@ function getRole(hash: string): DashboardRole | null {
   const id = hash.slice(1)
   if (['student-dashboard', 'student-lookup', 'student-records', 'gpa', 'attendance', 'transcript', 'alerts', 'courses'].includes(id)) return 'student'
   if (['faculty-dashboard', 'faculty-sign-in', 'faculty-courses', 'class-rosters', 'grading', 'section-gpa', 'roster-lookup', 'faculty-alerts', 'teaching-schedule'].includes(id)) return 'faculty'
-  if (['admin-dashboard', 'user-management', 'course-management', 'reports', 'admin-alerts', 'system-status'].includes(id)) return 'admin'
+  if (['admin-dashboard', 'admin-sign-in', 'user-management', 'course-management', 'enrollment-management', 'reports', 'admin-alerts', 'system-status'].includes(id)) return 'admin'
   return null
 }
 

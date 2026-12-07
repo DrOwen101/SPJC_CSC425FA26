@@ -6,6 +6,7 @@ import { checkDatabase } from './db.js'
 import { dashboardRouter } from './dashboardStudents.js'
 import { authRouter } from './auth.js'
 import { facultyRouter } from './facultyRoutes.js'
+import { adminRouter } from './adminRoutes.js'
 
 export const app = express()
 
@@ -107,6 +108,7 @@ app.get('/', (_request, response) => {
       dashboardStudents: '/api/dashboard/students',
       facultySignIn: '/api/auth/login',
       facultySections: '/api/faculty/sections',
+      adminUsers: '/api/admin/users',
     },
   })
 })
@@ -127,3 +129,6 @@ app.use('/api/dashboard', dashboardRouter)
 // Lab 12: demo sign-in and faculty-only routes (see auth.js and facultyRoutes.js).
 app.use('/api/auth', authRouter)
 app.use('/api/faculty', facultyRouter)
+
+// Lab 13: admin-only routes (see adminRoutes.js). Admin accounts sign in through /api/auth.
+app.use('/api/admin', adminRouter)

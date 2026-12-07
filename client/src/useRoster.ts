@@ -4,7 +4,9 @@ import { getRoster, type RosterEntry } from './facultyApi'
 
 // Lab 12: loads one section's roster from the server. `refreshKey` changes
 // after a grade is saved, so every card shows the stored values.
-export function useRoster(sectionId: number | null, refreshKey: number) {
+// Lab 13: `load` lets the Admin Page use its own endpoint, which can read any
+// section. Faculty cards keep the default, which only reads their own sections.
+export function useRoster(sectionId: number | null, refreshKey: number, load: (sectionId: number) => Promise<RosterEntry[]> = getRoster) {
   const [roster, setRoster] = useState<RosterEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -14,7 +16,7 @@ export function useRoster(sectionId: number | null, refreshKey: number) {
     let current = true
     setLoading(true)
     setError('')
-    getRoster(sectionId)
+    load(sectionId)
       .then((rows) => { if (current) setRoster(rows) })
       .catch((requestError) => {
         if (current) {
@@ -25,7 +27,7 @@ export function useRoster(sectionId: number | null, refreshKey: number) {
       .finally(() => { if (current) setLoading(false) })
     // A newer section choice replaces an older request's result.
     return () => { current = false }
-  }, [sectionId, refreshKey])
+  }, [sectionId, refreshKey, load])
 
   return { roster, setRoster, loading, error }
 }
