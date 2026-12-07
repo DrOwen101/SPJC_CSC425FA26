@@ -133,7 +133,8 @@ app.get('/api/attendance/:id', (request, response) => {
 
 // Allow React frontend on either Vite development port
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:5174'],
+  origin: ['http://localhost:5173', 'http://localhost:5174','http://localhost:5175'
+],
   credentials: true
 }))
 
@@ -717,6 +718,217 @@ app.get('/api/faculty/courses', async (_request, response) => {
     return response.status(500).json({
       error: 'DATABASE_ERROR',
       message: 'Unable to retrieve faculty courses.'
+    })
+  }
+})
+// Admin authorization middleware
+function requireAdmin(request, response, next) {
+  if (request.session?.role === 'admin') {
+    return next()
+  }
+
+  return response.status(403).json({
+    error: 'ADMIN_ACCESS_REQUIRED',
+    message: 'Administrator authorization is required.'
+  })
+}
+
+// Admin login
+app.post('/api/admin/login', (request, response) => {
+  const { token } = request.body ?? {}
+  const expectedToken = process.env.ADMIN_API_TOKEN
+
+  if (!expectedToken || !process.env.SESSION_SECRET) {
+    return response.status(503).json({
+      error: 'AUTH_NOT_CONFIGURED'
+    })
+  }
+
+  if (typeof token !== 'string') {
+    return response.status(401).json({
+      error: 'INVALID_CREDENTIALS'
+    })
+  }
+
+  const expected = Buffer.from(expectedToken)
+  const supplied = Buffer.from(token)
+
+  const valid =
+    expected.length === supplied.length &&
+    timingSafeEqual(expected, supplied)
+
+  if (!valid) {
+    return response.status(401).json({
+      error: 'INVALID_CREDENTIALS',
+      message: 'Invalid administrator credential.'
+    })
+  }
+
+  request.session.regenerate((error) => {
+    if (error) {
+      return response.status(500).json({
+        error: 'SESSION_ERROR'
+      })
+    }
+
+    request.session.role = 'admin'
+
+    request.session.save((saveError) => {
+      if (saveError) {
+        return response.status(500).json({
+          error: 'SESSION_ERROR'
+        })
+      }
+
+      return response.status(200).json({
+        message: 'Admin login successful.',
+        role: 'admin'
+      })
+    })
+  })
+})
+
+// Protect subsequent Admin endpoints
+app.use('/api/admin', requireAdmin)
+
+// Check Admin session
+app.get('/api/admin/session', (_request, response) => {
+  response.json({
+    authenticated: true,
+    role: 'admin'
+  })
+})
+
+// Admin logout
+app.post('/api/admin/logout', (request, response) => {
+  request.session.destroy((error) => {
+    if (error) {
+      return response.status(500).json({
+        error: 'LOGOUT_FAILED'
+      })
+    }
+
+    response.clearCookie('csc425.sid', {
+      path: '/',
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax'
+    })
+
+    return response.json({
+      message: 'Admin logged out successfully.'
+    })
+  })
+})
+
+// Admin — Dashboard summary
+app.get('/api/admin/summary', async (_request, response) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        (SELECT COUNT(*)::integer FROM students)
+          AS total_students,
+
+        (SELECT COUNT(DISTINCT course_code)::integer
+         FROM enrollments)
+          AS total_courses,
+
+        (SELECT COUNT(*)::integer FROM enrollments)
+          AS total_enrollments,
+
+        (SELECT COUNT(*)::integer FROM faculty_advising_notes)
+          AS total_advising_notes
+    `)
+
+    return response.status(200).json(result.rows[0])
+
+  } catch (error) {
+    console.error('Admin summary failed:', error.message)
+
+    return response.status(500).json({
+      error: 'DATABASE_ERROR',
+      message: 'Unable to retrieve admin summary.'
+    })
+  }
+})
+
+// Admin — Retrieve student records
+app.get('/api/admin/students', async (_request, response) => {
+  try {
+    const result = await pool.query(`
+      SELECT student_id, first_name, last_name, email
+      FROM students
+      ORDER BY student_id
+    `)
+
+    return response.status(200).json({
+      students: result.rows
+    })
+
+  } catch (error) {
+    console.error('Admin students fetch failed:', error.message)
+
+    return response.status(500).json({
+      error: 'DATABASE_ERROR',
+      message: 'Unable to retrieve students.'
+    })
+  }
+})
+
+// Admin — Retrieve course enrollment statistics
+app.get('/api/admin/courses', async (_request, response) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        course_code,
+        COUNT(*)::integer AS student_count
+      FROM enrollments
+      GROUP BY course_code
+      ORDER BY course_code
+    `)
+
+    return response.status(200).json({
+      courses: result.rows
+    })
+
+  } catch (error) {
+    console.error('Admin courses fetch failed:', error.message)
+
+    return response.status(500).json({
+      error: 'DATABASE_ERROR',
+      message: 'Unable to retrieve courses.'
+    })
+  }
+})
+
+// Admin — Academic performance reports
+app.get('/api/admin/reports', async (_request, response) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        course_code,
+        COUNT(*)::integer AS total_enrollments,
+        COUNT(grade)::integer AS graded_enrollments,
+        COUNT(*) FILTER (WHERE grade = 'A')::integer AS grade_a,
+        COUNT(*) FILTER (WHERE grade = 'B')::integer AS grade_b,
+        COUNT(*) FILTER (WHERE grade = 'C')::integer AS grade_c,
+        COUNT(*) FILTER (WHERE grade = 'D')::integer AS grade_d,
+        COUNT(*) FILTER (WHERE grade = 'F')::integer AS grade_f
+      FROM enrollments
+      GROUP BY course_code
+      ORDER BY course_code
+    `)
+
+    return response.status(200).json({
+      reports: result.rows
+    })
+
+  } catch (error) {
+    console.error('Admin reports failed:', error.message)
+
+    return response.status(500).json({
+      error: 'DATABASE_ERROR',
+      message: 'Unable to retrieve reports.'
     })
   }
 })
