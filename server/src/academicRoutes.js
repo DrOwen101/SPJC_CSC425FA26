@@ -19,6 +19,13 @@ function parseInstructorCode(value) {
   return value.trim()
 }
 
+function parseAdminCode(value) {
+  if (typeof value !== 'string' || !/^\d{4}$/.test(value)) {
+    throw invalid('Enter a valid four-digit admin code.')
+  }
+  return value
+}
+
 export function createAcademicRouter(database = pool) {
   const router = express.Router()
   const data = createAcademicData(database)
@@ -39,6 +46,13 @@ export function createAcademicRouter(database = pool) {
   router.post('/auth/instructor-code', async (request, response) => {
     const code = parseInstructorCode(request.body?.code)
     if (!await data.isInstructorCodeValid(code)) {
+      return response.status(401).json({ error: 'ACCESS_DENIED', message: 'Access Denied' })
+    }
+    response.json({ valid: true })
+  })
+  router.post('/auth/admin-code', async (request, response) => {
+    const code = parseAdminCode(request.body?.code)
+    if (!await data.isAdminCodeValid(code)) {
       return response.status(401).json({ error: 'ACCESS_DENIED', message: 'Access Denied' })
     }
     response.json({ valid: true })

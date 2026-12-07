@@ -9,6 +9,7 @@ export type StudentInput = {
   email: string
   enrollmentYear: number
   isActive: boolean
+  role: string
 }
 
 // A saved student also has an ID, major name, and database timestamps.
@@ -21,6 +22,7 @@ export type StudentRecord = StudentInput & {
   email: string
   enrollmentYear: number
   isActive: boolean
+  role: string
 }
 
 // Use the Vite proxy locally, or a configured API origin when deployed.
@@ -47,6 +49,7 @@ function isStudent(value: unknown): value is StudentRecord {
     && typeof value.lastName === 'string'
     && typeof value.email === 'string'
     && typeof value.major === 'string'
+    && typeof value.role == 'string'
 }
 
 function readStudent(data: unknown): StudentRecord {

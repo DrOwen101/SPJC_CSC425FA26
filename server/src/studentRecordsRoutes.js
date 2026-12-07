@@ -13,7 +13,7 @@ function parseId(value) {
 
 function validateStudent(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid('Provide a JSON student object.')
-  const allowed = ['firstName', 'lastName', 'major', 'courseID', 'email', 'enrollmentYear', 'isActive']
+  const allowed = ['firstName', 'lastName', 'major', 'courseID', 'email', 'enrollmentYear', 'isActive', 'role']
   if (Object.keys(body).some((key) => !allowed.includes(key))) throw invalid('The request contains an unknown student field.')
   for (const field of ['firstName', 'lastName']) {
     if (typeof body[field] !== 'string' || !body[field].trim() || body[field].trim().length > 50) {

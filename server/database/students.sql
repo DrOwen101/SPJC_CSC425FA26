@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS students.students (
     lastName varchar(50) NOT NULL CHECK (length(btrim(lastName)) > 0),
     major varchar(50) NOT NULL CHECK (length(btrim(major)) > 0),
     courseID integer NOT NULL REFERENCES students.courses(crn),
-    email varchar(245) NOT NULL UNIQUE CHECK (email = lower(btrim(email))) AND email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'),
+    email varchar(245) NOT NULL UNIQUE CHECK (email = lower(btrim(email)) AND email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'),
     enrollmentYear integer NOT NULL CHECK (enrollmentYear BETWEEN 2000 AND 2100),
-    isActive BOOLEAN NOT NULL DEFAULT true;
+    isActive BOOLEAN NOT NULL DEFAULT true
+    role VARCHAR(100);
 )

@@ -37,6 +37,13 @@ export function createAcademicData(database) {
       )
       return result.rows[0].valid
     },
+    async isAdminCodeValid(code) {
+      const result = await database.query(
+        'SELECT EXISTS (SELECT 1 FROM public.admin WHERE btrim(admincode) = $1 AND isactive = true) AS valid',
+        [code],
+      )
+      return result.rows[0].valid
+    },
     async getStudent(id) {
       return (await database.query(`SELECT ${studentColumns} FROM ${studentTables} WHERE s.studentid = $1`, [id])).rows[0]
     },

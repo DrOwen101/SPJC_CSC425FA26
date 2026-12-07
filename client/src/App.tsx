@@ -4,6 +4,7 @@ import Dashboardadmin from './Dashboardadmin'
 import Dashboardfaculty from './Dashboardfaculty'
 import Dashboardstudent from './Dashboardstudent'
 import { PopOutWindow } from './PopOutWindow'
+import { verifyAdminCode } from './adminCodeAPI'
 import { verifyInstructorCode } from './instructorCodeAPI'
 
 // A union type restricts role values to these three strings.
@@ -32,72 +33,87 @@ function getDashboard(activeDashboard: DashboardRole | null) {
 function App() {
   const [hash, setHash] = useState(() => window.location.hash)
   const [isFacultyAuthorized, setIsFacultyAuthorized] = useState(false)
+  const [isAdminAuthorized, setIsAdminAuthorized] = useState(false)
   const requestedDashboard = getRole(hash)
-  const activeDashboard = requestedDashboard === 'faculty' && !isFacultyAuthorized
+  const activeDashboard = (requestedDashboard === 'faculty' && !isFacultyAuthorized)
+    || (requestedDashboard === 'admin' && !isAdminAuthorized)
     ? null
     : requestedDashboard
   const dashboard = getDashboard(activeDashboard)
   const contentId = activeDashboard ? `${activeDashboard}-dashboard` : 'center'
   const [isAccessOpen, setIsAccessOpen] = useState(false)
-  const [instructorCode, setInstructorCode] = useState('')
+  const [accessRole, setAccessRole] = useState<'faculty' | 'admin' | null>(null)
+  const [accessCode, setAccessCode] = useState('')
   const [verificationMessage, setVerificationMessage] = useState('')
   const [isVerifyingCode, setIsVerifyingCode] = useState(false)
   const [popupError, setPopupError] = useState('')
   const popupWindow = useRef<Window | null>(null)
   const activePopupWindow = isAccessOpen ? popupWindow.current : null
 
-  const closeFacultyAccess = useCallback(() => {
+  const closeAccess = useCallback(() => {
     popupWindow.current = null
     setIsAccessOpen(false)
-    setInstructorCode('')
+    setAccessRole(null)
+    setAccessCode('')
     setVerificationMessage('')
   }, [])
 
-  function openFacultyAccess(event: MouseEvent<HTMLAnchorElement>) {
+  function openAccess(event: MouseEvent<HTMLAnchorElement>, role: 'faculty' | 'admin') {
     event.preventDefault()
-    setIsFacultyAuthorized(false)
+    if (role === 'faculty') setIsFacultyAuthorized(false)
+    else setIsAdminAuthorized(false)
     if (window.location.hash !== '#center') window.location.hash = '#center'
 
     if (popupWindow.current && !popupWindow.current.closed) {
+      setAccessRole(role)
+      setAccessCode('')
+      setVerificationMessage('')
       popupWindow.current.focus()
       return
     }
 
-    const newWindow = window.open('', 'faculty-access', 'width=520,height=420,resizable=yes,scrollbars=yes')
+    const newWindow = window.open('', `${role}-access`, 'width=520,height=420,resizable=yes,scrollbars=yes')
     if (!newWindow) {
       setPopupError('The pop-up was blocked. Allow pop-ups for this site and try again.')
       return
     }
 
-    newWindow.document.title = 'Faculty Access'
+    newWindow.document.title = role === 'faculty' ? 'Faculty Access' : 'Admin Access'
     popupWindow.current = newWindow
     setPopupError('')
-    setInstructorCode('')
+    setAccessRole(role)
+    setAccessCode('')
     setVerificationMessage('')
     setIsAccessOpen(true)
   }
 
-  async function handleInstructorCodeSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleAccessCodeSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isVerifyingCode) return
+    if (isVerifyingCode || !accessRole) return
 
     setIsVerifyingCode(true)
     setVerificationMessage('')
     try {
-      const isValid = await verifyInstructorCode(instructorCode)
+      const isValid = accessRole === 'faculty'
+        ? await verifyInstructorCode(accessCode)
+        : await verifyAdminCode(accessCode)
       if (!isValid) {
-        setIsFacultyAuthorized(false)
-        setInstructorCode('')
+        if (accessRole === 'faculty') setIsFacultyAuthorized(false)
+        else setIsAdminAuthorized(false)
+        setAccessCode('')
         setVerificationMessage('Access Denied')
         if (window.location.hash !== '#center') window.location.hash = '#center'
         return
       }
 
-      setIsFacultyAuthorized(true)
-      closeFacultyAccess()
-      if (window.location.hash !== '#faculty-dashboard') window.location.hash = '#faculty-dashboard'
+      const role = accessRole
+      if (role === 'faculty') setIsFacultyAuthorized(true)
+      else setIsAdminAuthorized(true)
+      closeAccess()
+      const destination = `#${role}-dashboard`
+      if (window.location.hash !== destination) window.location.hash = destination
     } catch {
-      setVerificationMessage('Unable to verify the instructor code. Check the connection and try again.')
+      setVerificationMessage(`Unable to verify the ${accessRole} code. Check the connection and try again.`)
     } finally {
       setIsVerifyingCode(false)
     }
@@ -116,7 +132,8 @@ function App() {
   // keyboard and screen-reader users follow page/section changes. tabIndex=-1
   // on the destination allows focus without creating an extra Tab stop.
   useEffect(() => {
-    if (requestedDashboard === 'faculty' && !isFacultyAuthorized) {
+    if ((requestedDashboard === 'faculty' && !isFacultyAuthorized)
+      || (requestedDashboard === 'admin' && !isAdminAuthorized)) {
       if (window.location.hash !== '#center') window.location.hash = '#center'
       return
     }
@@ -129,7 +146,7 @@ function App() {
     document.title = activeDashboard
       ? `${activeDashboard[0].toUpperCase()}${activeDashboard.slice(1)} Dashboard | CSC425FA26`
       : 'San Pedro Junior College | SPJC'
-  }, [hash, activeDashboard, requestedDashboard, isFacultyAuthorized])
+  }, [hash, activeDashboard, requestedDashboard, isFacultyAuthorized, isAdminAuthorized])
 
   return (
     <>
@@ -143,25 +160,47 @@ function App() {
           <li><a href="#center" aria-current={activeDashboard === null ? 'page' : undefined}>Home</a></li>
           <li><a href="#student-dashboard" aria-current={activeDashboard === 'student' ? 'page' : undefined}>Student</a></li>
           <li><a href="#faculty-dashboard" aria-current={activeDashboard === 'faculty' ? 'page' : undefined}
-            onClick={openFacultyAccess}>Faculty</a></li>
-          <li><a href="#admin-dashboard" aria-current={activeDashboard === 'admin' ? 'page' : undefined}>Admin</a></li>
+            onClick={(event) => openAccess(event, 'faculty')}>Faculty</a></li>
+          <li><a href="#admin-dashboard" aria-current={activeDashboard === 'admin' ? 'page' : undefined}
+            onClick={(event) => openAccess(event, 'admin')}>Admin</a></li>
         </ul>
       </nav>
       {popupError && <p role="alert" className="field-error">{popupError}</p>}
-      {activePopupWindow && (
-        <PopOutWindow popupWindow={activePopupWindow} title="Faculty Access" onClose={closeFacultyAccess}>
-          <main className="faculty-access" aria-labelledby="faculty-access-heading">
-            <h1 id="faculty-access-heading">Faculty Dashboard Access</h1>
-            <p>Enter your instructor code to continue.</p>
-            <form onSubmit={handleInstructorCodeSubmit}>
-              <label htmlFor="faculty-instructor-code">Instructor code</label>
-              <input id="faculty-instructor-code" type="password" autoComplete="off" maxLength={4}
-                required value={instructorCode} disabled={isVerifyingCode}
-                onChange={(event) => setInstructorCode(event.target.value)} />
+      {activePopupWindow && accessRole && (
+        <PopOutWindow
+          popupWindow={activePopupWindow}
+          title={accessRole === 'faculty' ? 'Faculty Access' : 'Admin Access'}
+          onClose={closeAccess}
+        >
+          <main className="faculty-access" aria-labelledby={`${accessRole}-access-heading`}>
+            <h1 id={`${accessRole}-access-heading`}>
+              {accessRole === 'faculty' ? 'Faculty Dashboard Access' : 'Admin Dashboard Access'}
+            </h1>
+            <p>
+              {accessRole === 'faculty'
+                ? 'Enter your instructor code to continue.'
+                : 'Enter your four-digit admin code to continue.'}
+            </p>
+            <form onSubmit={handleAccessCodeSubmit}>
+              <label htmlFor={`${accessRole}-access-code`}>
+                {accessRole === 'faculty' ? 'Instructor code' : 'Admin code'}
+              </label>
+              <input
+                id={`${accessRole}-access-code`}
+                type="password"
+                autoComplete="off"
+                maxLength={4}
+                inputMode={accessRole === 'admin' ? 'numeric' : undefined}
+                pattern={accessRole === 'admin' ? '[0-9]{4}' : undefined}
+                required
+                value={accessCode}
+                disabled={isVerifyingCode}
+                onChange={(event) => setAccessCode(event.target.value)}
+              />
               <button type="submit" disabled={isVerifyingCode}>
                 {isVerifyingCode ? 'Checking…' : 'Continue'}
               </button>
-              <button type="button" disabled={isVerifyingCode} onClick={closeFacultyAccess}>Cancel</button>
+              <button type="button" disabled={isVerifyingCode} onClick={closeAccess}>Cancel</button>
             </form>
             {verificationMessage && <p role="alert">{verificationMessage}</p>}
           </main>

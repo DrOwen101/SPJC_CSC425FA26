@@ -1,6 +1,6 @@
 const columns = `s.studentid AS "studentID", s.firstname AS "firstName",
   s.lastname AS "lastName", s.major, s.courseid AS "courseID",
-  s.email, s.enrollmentyear AS "enrollmentYear", s.isactive AS "isActive"`
+  s.email, s.enrollmentyear AS "enrollmentYear", s.isactive AS "isActive", s.role`
 
 const table = 'public.students s'
 

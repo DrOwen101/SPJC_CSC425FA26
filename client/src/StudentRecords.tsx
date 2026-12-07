@@ -15,6 +15,7 @@ function emptyStudent(): StudentInput {
     email: '',
     enrollmentYear: new Date().getFullYear(),
     isActive: true,
+    role: '',
   }
 }
 
@@ -88,6 +89,7 @@ export default function StudentRecords({ id, selection, onChange }: StudentRecor
       email: student.email,
       enrollmentYear: student.enrollmentYear,
       isActive: student.isActive,
+      role: student.role,
     })
     setLookupId(String(student.studentID))
     setConfirmDelete(false)
