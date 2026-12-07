@@ -1,72 +1,80 @@
-// This role component supplies content; App.css supplies the shared layout.
-// Keep these examples separate from live records until a data source is connected.
+import { useState } from 'react'
+import axios from 'axios'
+const base = import.meta.env.VITE_API_BASE_URL || `${window.location.protocol}//${window.location.hostname}:3000`
+type Account = { id: number; name: string; role: string; active: boolean }
+type Course = { code: string; title: string; capacity: number }
+type Student = { id: number; name: string }
+type Transcript = Record<string, unknown>
 function Dashboardadmin() {
-  return (
-    <main id="admin-dashboard" className="dashboard" aria-labelledby="admin-title" tabIndex={-1}>
-      {/* One h1 names the page. Each card below has an h2 for heading navigation. */}
-      <header className="dashboard-header">
-        <p className="eyebrow">Your administration workspace</p>
-        <h1 id="admin-title">Admin Dashboard</h1>
-        <p>Find campus management information and review operational updates.</p>
-        <p className="demo-note">Course project preview. Live records and management actions are not connected yet.</p>
-      </header>
-
-      {/* Real anchor links work with keyboards and browser history.
-          Each href matches a section ID; .dashboard-nav styles the link list. */}
-      <nav className="dashboard-nav" aria-label="Admin sections">
-        <ul>
-            <li><a href="#user-management">User Management</a></li>
-            <li><a href="#course-management">Course Management</a></li>
-            <li><a href="#reports">Reports</a></li>
-            <li><a href="#admin-alerts">Alerts</a></li>
-            <li><a href="#system-status">System Status</a></li>
-        </ul>
-      </nav>
-
-      {/* className="dashboard-grid" connects to .dashboard-grid in App.css.
-          Each named section is a card. tabIndex=-1 permits anchor focus without
-          adding every card to the Tab sequence; links remain the normal stops. */}
-      <div className="dashboard-grid">
-        <section id="user-management" className="dashboard-card" aria-labelledby="user-management-heading" tabIndex={-1}>
-          <h2 id="user-management-heading">User Management</h2>
-          <p className="status-label">Not connected</p>
-          <p>Account information will appear here when user management is connected.</p>
-          <ul className="detail-list">
-            <li>Student, faculty, and administrator accounts</li>
-            <li>Account status and assigned roles</li>
-          </ul>
-        </section>
-        <section id="course-management" className="dashboard-card" aria-labelledby="course-management-heading" tabIndex={-1}>
-          <h2 id="course-management-heading">Course Management</h2>
-          <p className="status-label">Not connected</p>
-          <p>Course offerings and section details will appear here.</p>
-          <ul className="detail-list">
-            <li>Course catalog and term availability</li>
-            <li>Faculty assignments and enrollment capacity</li>
-          </ul>
-        </section>
-        <section id="reports" className="dashboard-card" aria-labelledby="reports-heading" tabIndex={-1}>
-          <h2 id="reports-heading">Reports</h2>
-          <p className="status-label">Reports unavailable</p>
-          <p>Campus summaries will appear here when reporting data is connected.</p>
-          <ul className="detail-list">
-            <li>Enrollment by course and term</li>
-            <li>Attendance and academic outcomes</li>
-          </ul>
-        </section>
-        <section id="admin-alerts" className="dashboard-card" aria-labelledby="admin-alerts-heading" tabIndex={-1}>
-          <h2 id="admin-alerts-heading">Alerts</h2>
-          <p className="status-label">Live alerts unavailable</p>
-          <p>Administrative requests, important deadlines, and campus announcements will appear here when notifications are connected.</p>
-        </section>
-        <section id="system-status" className="dashboard-card" aria-labelledby="system-status-heading" tabIndex={-1}>
-          <h2 id="system-status-heading">System Status</h2>
-          <p className="status-label">Status unknown · monitoring not connected</p>
-          <p>Service availability and maintenance notices will appear here. This page does not currently check system health.</p>
-        </section>
-      </div>
-    </main>
-  )
+  const [token,setToken] = useState('')
+  const [connected,setConnected] = useState(false)
+  const [notice,setNotice] = useState('Enter administrator access key.')
+  const [accounts,setAccounts] = useState<Account[]>([])
+  const [courses,setCourses] = useState<Course[]>([])
+  const [students,setStudents] = useState<Student[]>([])
+  const [transcript,setTranscript] = useState<Transcript | null>(null)
+  const [courseFilter,setCourseFilter] = useState('CSC 425')
+  const [transcriptId,setTranscriptId] = useState('1001')
+  const [name,setName] = useState('')
+  const [role,setRole] = useState('student')
+  const [code,setCode] = useState('')
+  const [title,setTitle] = useState('')
+  const [capacity,setCapacity] = useState(30)
+  const [search,setSearch] = useState('')
+  const config = () => ({headers:{'x-admin-token':token}})
+  const url = (path:string) => `${base}/api/admin/${path}`
+  async function load() {
+    try {
+      const [a,c] = await Promise.all(['accounts','courses'].map(p=>axios.get(url(p),config())))
+      setAccounts(a.data); setCourses(c.data)
+      setConnected(true); setNotice('Admin records loaded.')
+    } catch { setConnected(false); setAccounts([]); setCourses([]); setStudents([]); setTranscript(null); setNotice('Access denied or database unavailable.') }
+  }
+  async function save(path:string,data:object,method='post') {
+    try { await axios({url:url(path),method,data,...config()}); await load() }
+    catch { setNotice('Request failed. Check access and input.') }
+  }
+  async function find() {
+    try { const r=await axios.get(url('roster'),{...config(),params:{course:courseFilter}}); setStudents(r.data); setNotice('Course roster loaded.') }
+    catch { setNotice('Search failed.') }
+  }
+  async function review() {
+    try { const r = await axios.get(url(`transcripts/${encodeURIComponent(transcriptId)}`),config()); setTranscript(r.data); setNotice('Transcript loaded.') }
+    catch { setTranscript(null); setNotice('Transcript unavailable.') }
+  }
+  function findGpa(value: unknown): number | null {
+    if (!value || typeof value !== 'object') return null
+    const entries = Object.entries(value)
+    for (const [key,v] of entries) {
+      if (['cumulativegpa','overallgpa','totalgpa','cumgpa'].includes(key.toLowerCase().replace(/[^a-z]/g,'')) && (typeof v === 'number' || typeof v === 'string') && String(v).trim() && Number.isFinite(Number(v))) return Number(v)
+    }
+    for (const [,v] of entries) { const g = findGpa(v); if (g !== null) return g }
+    return null
+  }
+  const gpa = findGpa(transcript)
+  const matching = students.filter(s => `${s.id} ${s.name}`.toLowerCase().includes(search.toLowerCase()))
+  return <main className="dashboard" id="admin-dashboard">
+    <header className="dashboard-header"><h1>Admin Dashboard</h1><p>Manage campus records and academic progress.</p>
+    <label>Admin access key <input type="password" value={token} onChange={e=>{setToken(e.target.value);setConnected(false)}} /></label> <button onClick={()=>void load()}>Connect</button><p role="status">{notice}</p></header>
+    {connected && <div className="dashboard-grid">
+      <section className="dashboard-card"><h2>User Management</h2><p>Manage administrative account records.</p>
+        <form onSubmit={e=>{e.preventDefault();void save('accounts',{name,role})}}><label>Name <input required value={name} onChange={e=>setName(e.target.value)}/></label><label>Role <select value={role} onChange={e=>setRole(e.target.value)}>{['student','faculty','admin'].map(r=><option key={r}>{r}</option>)}</select></label><button>Add Account</button></form>
+        {accounts.map(a=><p key={a.id}>{a.name} — <select aria-label={`Role for ${a.name}`} value={a.role} onChange={e=>void save(`accounts/${a.id}`,{role:e.target.value,active:a.active},'put')}>{['student','faculty','admin'].map(r=><option key={r}>{r}</option>)}</select> <button onClick={()=>void save(`accounts/${a.id}`,{role:a.role,active:!a.active},'put')}>{a.active?'Deactivate':'Activate'}</button> {a.active?'Active':'Inactive'}</p>)}
+      </section>
+      <section className="dashboard-card"><h2>Course Management</h2><form onSubmit={e=>{e.preventDefault();void save('courses',{code,title,capacity})}}><label>Course code <input required value={code} onChange={e=>setCode(e.target.value)}/></label><label>Title <input required value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Capacity <input type="number" min="1" required value={capacity} onChange={e=>setCapacity(Number(e.target.value))}/></label><button>Save Course</button></form>{courses.map(c=><p key={c.code}>{c.code} — {c.title} — Capacity: {c.capacity} <button onClick={()=>{setCode(c.code);setTitle(c.title);setCapacity(c.capacity)}}>Edit</button></p>)}</section>
+      <section className="dashboard-card"><h2>Class Rosters</h2>
+        <label>Course <select value={courseFilter} onChange={e=>{setCourseFilter(e.target.value);setStudents([])}}>{courses.map(c=><option key={c.code}>{c.code}</option>)}</select></label>
+        <button onClick={()=>void find()}>Load Roster</button>
+        <label>Search name or ID <input value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <p>Total enrollment: {students.length} | Matching: {matching.length}</p>
+        {matching.map(s=><p key={s.id}>{s.id} — {s.name}</p>)}
+      </section>
+      <section className="dashboard-card"><h2>Academic Transcript Review</h2>
+        <form onSubmit={e=>{e.preventDefault();void review()}}><label>Student ID <input required pattern="[0-9]{4}" value={transcriptId} onChange={e=>{setTranscriptId(e.target.value);setTranscript(null)}}/></label><button>Review Transcript</button></form>
+        {transcript && <div><p>Cumulative GPA: {gpa === null ? 'See transcript below' : gpa.toFixed(2)}</p><p>Academic standing (demo rule): {gpa === null ? 'Not available' : gpa >= 2 ? 'Good standing' : 'Academic review needed'}</p><p>Scholarship review: {gpa === null ? 'Manual review needed' : 'Review GPA against scholarship-specific requirements'}</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(transcript,null,2)}</pre></div>}
+      </section>
+    </div>}
+  </main>
 }
-
 export default Dashboardadmin
+

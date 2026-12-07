@@ -261,3 +261,23 @@ faculty.post('/announcements', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: 'Database error' }) }
 })
 app.use('/api/faculty', faculty)
+
+const admin = express.Router()
+admin.use(cors({ origin: 'http://localhost:5173', allowedHeaders: ['Content-Type', 'x-admin-token'], methods: ['GET','POST','PUT','OPTIONS'] }))
+admin.use((req, res, next) => {
+  const expected = process.env.ADMIN_DEMO_TOKEN
+  if (!expected || req.get('x-admin-token') !== expected || expected === process.env.FACULTY_DEMO_TOKEN) return res.status(403).json({ error: 'Admin access required' })
+  next()
+})
+const adminQuery = (sql, params = () => []) => async (req, res) => {
+  try { res.json((await pool.query(sql, params(req))).rows) }
+  catch (error) { console.error(error.message); res.status(400).json({ error: 'Database operation failed. Check input.' }) }
+}
+admin.get('/accounts', adminQuery('SELECT * FROM admin_accounts ORDER BY id'))
+admin.post('/accounts', adminQuery('INSERT INTO admin_accounts(name,role) VALUES ($1,$2) RETURNING *', req => [req.body.name,req.body.role]))
+admin.put('/accounts/:id', adminQuery('UPDATE admin_accounts SET role=$1, active=$2 WHERE id=$3 RETURNING *', req => [req.body.role,req.body.active,req.params.id]))
+admin.get('/courses', adminQuery('SELECT * FROM admin_courses ORDER BY code'))
+admin.post('/courses', adminQuery('INSERT INTO admin_courses(code,title,capacity) VALUES ($1,$2,$3) ON CONFLICT(code) DO UPDATE SET title=EXCLUDED.title, capacity=EXCLUDED.capacity RETURNING *', req => [req.body.code,req.body.title,req.body.capacity]))
+admin.get('/roster', adminQuery('SELECT s.id,s.name FROM admin_roster r JOIN students s ON s.id=r.student_id WHERE r.course=$1 ORDER BY s.name', req => [req.query.course]))
+admin.get('/transcripts/:studentID', (req,res) => getTranscript(req,res))
+app.use('/api/admin', admin)
