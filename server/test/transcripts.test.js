@@ -89,10 +89,15 @@ test('supports frontend origins and preflight, including error responses', async
   }
   const preflight = await fetch(`${baseURL}/api/transcripts/1001`, {
     method: 'OPTIONS',
-    headers: { Origin: 'http://student-project.example', 'Access-Control-Request-Method': 'GET' },
+    headers: {
+      Origin: 'http://student-project.example',
+      'Access-Control-Request-Method': 'GET',
+      'Access-Control-Request-Headers': 'x-admin-key',
+    },
   })
   assert.equal(preflight.status, 204)
   assert.match(preflight.headers.get('access-control-allow-methods'), /GET/)
+  assert.match(preflight.headers.get('access-control-allow-headers'), /x-admin-key/i)
 })
 
 test('mock status works without connecting to PostgreSQL and writes are not available', async () => {
@@ -103,4 +108,79 @@ test('mock status works without connecting to PostgreSQL and writes are not avai
   assert.equal(post.status, 404)
   const root = await fetch(baseURL)
   assert.equal((await root.json()).message, 'CSC 425 API')
+})
+
+test('all administrator endpoints reject missing or non-admin credentials before database access', async () => {
+  const previousKey = process.env.ADMIN_API_KEY
+  const adminRequests = [
+    ['GET', '/api/admin/accounts'],
+    ['POST', '/api/admin/accounts'],
+    ['PATCH', '/api/admin/accounts/1'],
+    ['GET', '/api/admin/reports/enrollments'],
+    ['GET', '/api/admin/enrollments'],
+    ['POST', '/api/admin/enrollments'],
+    ['PATCH', '/api/admin/enrollments'],
+    ['DELETE', '/api/admin/enrollments'],
+    ['GET', '/api/admin/grades'],
+    ['GET', '/api/admin/schedule'],
+    ['POST', '/api/admin/schedule'],
+    ['DELETE', '/api/admin/schedule/1'],
+  ]
+
+  try {
+    delete process.env.ADMIN_API_KEY
+    const unconfigured = await fetch(`${baseURL}/api/admin/accounts`)
+    assert.equal(unconfigured.status, 503)
+    assert.equal((await unconfigured.json()).error, 'ADMIN_AUTH_NOT_CONFIGURED')
+
+    process.env.ADMIN_API_KEY = 'test-admin-secret'
+    for (const [method, path] of adminRequests) {
+      const response = await fetch(`${baseURL}${path}`, {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          'x-user-role': 'admin',
+          'x-admin-key': 'incorrect-key',
+        },
+        body: method === 'GET' ? undefined : JSON.stringify({}),
+      })
+      assert.equal(response.status, 403, `${method} ${path}`)
+      assert.equal((await response.json()).error, 'FORBIDDEN')
+    }
+  } finally {
+    if (previousKey === undefined) delete process.env.ADMIN_API_KEY
+    else process.env.ADMIN_API_KEY = previousKey
+  }
+})
+
+test('configured administrator keys reach endpoint validation', async () => {
+  const previousKey = process.env.ADMIN_API_KEY
+  process.env.ADMIN_API_KEY = 'test-admin-secret'
+
+  try {
+    const invalidRequests = [
+      ['POST', '/api/admin/accounts', {}],
+      ['PATCH', '/api/admin/accounts/not-an-id', {}],
+      ['POST', '/api/admin/enrollments', {}],
+      ['PATCH', '/api/admin/enrollments', {}],
+      ['DELETE', '/api/admin/enrollments', {}],
+      ['POST', '/api/admin/schedule', {}],
+      ['DELETE', '/api/admin/schedule/not-an-id', {}],
+    ]
+
+    for (const [method, path, body] of invalidRequests) {
+      const response = await fetch(`${baseURL}${path}`, {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          'x-admin-key': 'test-admin-secret',
+        },
+        body: JSON.stringify(body),
+      })
+      assert.equal(response.status, 400, `${method} ${path}`)
+    }
+  } finally {
+    if (previousKey === undefined) delete process.env.ADMIN_API_KEY
+    else process.env.ADMIN_API_KEY = previousKey
+  }
 })

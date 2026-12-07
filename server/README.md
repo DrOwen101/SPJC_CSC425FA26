@@ -130,6 +130,18 @@ Run `npm run dev` from the repository root to start both applications. Open the 
 
 Alternatively, set `VITE_API_BASE_URL=https://your-api.example.com` in `client/.env.local` and restart Vite (or rebuild for production). The value is a public server address, not a secret. For an HTTPS frontend, use an HTTPS API. The optional `id` prop supports page anchors when mounting this standalone example.
 
+## Admin dashboard
+
+The Admin Dashboard implements the original design's **User Management** (account directory), **Course Management** (campus schedule entries), and **Reports** (live enrollment-status totals) requirements. The account directory stores role/status records; it does not create login credentials or control sign-in. Existing modules are repurposed for admin work: the student Enrollment Lookup becomes campus-wide enrollment administration; faculty Grade Entry becomes a read-only D/F grade audit; and the faculty Teaching Schedule becomes institution-wide schedule management. No additional features beyond the original admin design were needed.
+
+Set a private `ADMIN_API_KEY` in `server/.env` before using administrator features:
+
+```dotenv
+ADMIN_API_KEY=replace_with_a_long_random_secret
+```
+
+The admin page asks for this key, keeps it in page memory, and sends it only to `/api/admin/*` endpoints. Those endpoints reject requests without the configured key; a client-supplied `x-user-role` header does not grant administrator access. Do not put this key in a `VITE_*` setting or commit it. The Account Directory table is created automatically in PostgreSQL. Schedule management, enrollment administration/reporting, and grade audits use the existing `teaching_schedule`, `enrollment`, and `faculty_grades` tables.
+
 ## Let classmates connect
 
 **Same classroom network:** keep this server running and share `http://YOUR_COMPUTER_LAN_IP:3000/api/transcripts/1001`. Replace the placeholder with your computer's actual network address. On their computers, `localhost` means their own computer. Allow incoming connections to port 3000 if your firewall prompts. Campus Wi-Fi must permit connections between devices; being on the same Wi-Fi alone does not guarantee access.
