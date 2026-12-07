@@ -3,6 +3,7 @@ import WeatherCard from './WeatherCard'
 import StudentLookup from './StudentLookup'
 import StudentRecordCreate from './StudentRecordCreate'
 import TranscriptCard from './TranscriptCard'
+import AlertsPanel from './AlertsPanel'
 
 // Each letter grade maps to its value on a standard 4.0 GPA scale.
 const gradePoints: Record<string, number> = {
@@ -139,8 +140,7 @@ function Dashboardstudent() {
         <TranscriptCard id="transcript" />
         <section id="alerts" className="dashboard-card" aria-labelledby="alerts-heading" tabIndex={-1}>
           <h2 id="alerts-heading">Alerts</h2>
-          <p className="status-label">Sample status: no new academic alerts</p>
-          <p>Check here for academic reminders and notices. Live alerts are not connected.</p>
+          <AlertsPanel />
         </section>
         <section id="courses" className="dashboard-card" aria-labelledby="courses-heading" tabIndex={-1}>
           <h2 id="courses-heading">Upcoming Courses</h2>

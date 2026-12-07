@@ -4,7 +4,10 @@ import { after, before, test } from 'node:test'
 
 process.env.FACULTY_USERNAME ||= 'faculty'
 process.env.FACULTY_PASSWORD ||= 'password'
+process.env.ADMIN_USERNAME ||= 'admin'
+process.env.ADMIN_PASSWORD ||= 'admin-password'
 const { app } = await import('../src/app.js')
+const { pool } = await import('../src/db.js')
 
 let server
 let baseURL
@@ -16,6 +19,19 @@ async function signIn() {
     body: JSON.stringify({
       username: process.env.FACULTY_USERNAME,
       password: process.env.FACULTY_PASSWORD,
+    }),
+  })
+  assert.equal(response.status, 200)
+  return response.headers.get('set-cookie').split(';')[0]
+}
+
+async function signInAdmin() {
+  const response = await fetch(`${baseURL}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      username: process.env.ADMIN_USERNAME,
+      password: process.env.ADMIN_PASSWORD,
     }),
   })
   assert.equal(response.status, 200)
@@ -183,4 +199,205 @@ test('faculty routes reject malformed section IDs and grades before querying the
   })
   assert.equal(invalidStudent.status, 400)
   assert.deepEqual(await invalidStudent.json(), { error: 'Student ID must be four digits.' })
+})
+
+test('admin features require admin login and support alerts and user records', async () => {
+  const unauthorizedUsers = await fetch(`${baseURL}/api/admin/users`)
+  assert.equal(unauthorizedUsers.status, 401)
+
+  const unauthorizedSections = await fetch(`${baseURL}/api/admin/sections`)
+  assert.equal(unauthorizedSections.status, 401)
+
+  const unauthorizedPerformance = await fetch(`${baseURL}/api/admin/reports/performance`)
+  assert.equal(unauthorizedPerformance.status, 401)
+
+  const unauthorizedAlert = await fetch(`${baseURL}/api/admin/alerts`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: 'Not allowed' }),
+  })
+  assert.equal(unauthorizedAlert.status, 401)
+
+  const unauthorizedLogout = await fetch(`${baseURL}/api/admin/logout`, { method: 'POST' })
+  assert.equal(unauthorizedLogout.status, 401)
+
+  const facultyCookie = await signIn()
+  const facultyDenied = await fetch(`${baseURL}/api/admin/users`, {
+    headers: { cookie: facultyCookie },
+  })
+  assert.equal(facultyDenied.status, 401)
+
+  const wrongPassword = await fetch(`${baseURL}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: process.env.ADMIN_USERNAME, password: 'wrong' }),
+  })
+  assert.equal(wrongPassword.status, 401)
+
+  const adminCookie = await signInAdmin()
+  const sessionResponse = await fetch(`${baseURL}/api/admin/session`, {
+    headers: { cookie: adminCookie },
+  })
+  assert.equal(sessionResponse.status, 200)
+  assert.deepEqual(await sessionResponse.json(), { authenticated: true })
+
+  const originalQuery = pool.query
+  const queries = []
+  pool.query = async (query, values = []) => {
+    queries.push({ query, values })
+    if (query.includes('FROM admin_alerts')) {
+      return { rows: [{ alertId: 7, message: 'Campus closes at 3 PM', createdAt: '2026-12-06T12:00:00.000Z' }] }
+    }
+    if (query.includes('INSERT INTO admin_alerts')) {
+      return { rows: [{ alertId: 7, message: values[0], createdAt: '2026-12-06T12:00:00.000Z' }] }
+    }
+    if (query.includes('FROM students')) {
+      return { rows: [{ role: 'Student', userId: '1234', displayName: 'Alex Student', details: 'Computer Science' }] }
+    }
+    if (query.includes('INSERT INTO students')) {
+      return { rows: [{ userId: values[0], displayName: `${values[1]} ${values[2]}`, details: values[3] }] }
+    }
+    if (query.includes('INSERT INTO faculty_members')) {
+      return { rows: [{ userId: values[0], displayName: values[1] }] }
+    }
+    if (query.includes('FROM course_sections AS section') && query.includes('LEFT JOIN students AS student')) {
+      return {
+        rows: [{
+          sectionId: '10',
+          courseCode: 'CSC101',
+          term: 'Fall 2026',
+          sectionName: '001',
+          studentID: '1234',
+          firstName: 'Alex',
+          lastName: 'Student',
+          major: 'Computer Science',
+        }],
+      }
+    }
+    if (query.includes('FROM course_sections AS section') && query.includes('record.grade')) {
+      return {
+        rows: [
+          { sectionId: '10', courseCode: 'CSC101', term: 'Fall 2026', sectionName: '001', grade: 'A', gradeCount: 2 },
+          { sectionId: '10', courseCode: 'CSC101', term: 'Fall 2026', sectionName: '001', grade: 'B', gradeCount: 1 },
+        ],
+      }
+    }
+    if (query.includes('FROM course_sections AS section')) {
+      return {
+        rows: [{
+          sectionId: '10',
+          courseCode: 'CSC101',
+          term: 'Fall 2026',
+          sectionName: '001',
+          enrollmentCount: 1,
+        }],
+      }
+    }
+    if (query.includes('DELETE FROM admin_alerts')) {
+      return { rowCount: 1 }
+    }
+    throw new Error(`Unexpected SQL in test: ${query}`)
+  }
+
+  try {
+    const usersResponse = await fetch(`${baseURL}/api/admin/users`, {
+      headers: { cookie: adminCookie },
+    })
+    assert.equal(usersResponse.status, 200)
+    assert.equal((await usersResponse.json()).users[0].userId, '1234')
+
+    const sectionsResponse = await fetch(`${baseURL}/api/admin/sections`, {
+      headers: { cookie: adminCookie },
+    })
+    assert.equal(sectionsResponse.status, 200)
+    assert.equal((await sectionsResponse.json()).sections[0].enrollmentCount, 1)
+
+    const invalidSection = await fetch(`${baseURL}/api/admin/sections/not-a-number/roster`, {
+      headers: { cookie: adminCookie },
+    })
+    assert.equal(invalidSection.status, 400)
+
+    const rosterResponse = await fetch(`${baseURL}/api/admin/sections/10/roster`, {
+      headers: { cookie: adminCookie },
+    })
+    assert.equal(rosterResponse.status, 200)
+    const roster = await rosterResponse.json()
+    assert.equal(roster.section.courseCode, 'CSC101')
+    assert.equal(roster.students[0].studentID, '1234')
+
+    const performanceResponse = await fetch(`${baseURL}/api/admin/reports/performance`, {
+      headers: { cookie: adminCookie },
+    })
+    assert.equal(performanceResponse.status, 200)
+    const performance = await performanceResponse.json()
+    assert.equal(performance.sections[0].gradedRecords, 3)
+    assert.equal(performance.sections[0].averageGradePoints, 3.67)
+    assert.equal(performance.sections[0].gradeCounts.A, 2)
+
+    const invalidUser = await fetch(`${baseURL}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({ role: 'Student', userId: 'bad' }),
+    })
+    assert.equal(invalidUser.status, 400)
+
+    const newStudent = await fetch(`${baseURL}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({
+        role: 'Student',
+        userId: '5678',
+        firstName: 'Sam',
+        lastName: 'Example',
+        major: 'Computer Science',
+      }),
+    })
+    assert.equal(newStudent.status, 201)
+    assert.equal((await newStudent.json()).user.displayName, 'Sam Example')
+
+    const newFaculty = await fetch(`${baseURL}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({ role: 'Faculty', userId: 'new-faculty', displayName: 'Pat Example' }),
+    })
+    assert.equal(newFaculty.status, 201)
+
+    const invalidAlert = await fetch(`${baseURL}/api/admin/alerts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({ message: '   ' }),
+    })
+    assert.equal(invalidAlert.status, 400)
+
+    const publishedAlert = await fetch(`${baseURL}/api/admin/alerts`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie },
+      body: JSON.stringify({ message: '  Campus closes at 3 PM  ' }),
+    })
+    assert.equal(publishedAlert.status, 201)
+    assert.equal((await publishedAlert.json()).alert.message, 'Campus closes at 3 PM')
+
+    const publicAlerts = await fetch(`${baseURL}/api/alerts`)
+    assert.equal(publicAlerts.status, 200)
+    assert.equal((await publicAlerts.json()).alerts[0].alertId, 7)
+
+    const removedAlert = await fetch(`${baseURL}/api/admin/alerts/7`, {
+      method: 'DELETE',
+      headers: { cookie: adminCookie },
+    })
+    assert.equal(removedAlert.status, 204)
+    assert.ok(queries.length >= 5)
+  } finally {
+    pool.query = originalQuery
+  }
+
+  const logout = await fetch(`${baseURL}/api/admin/logout`, {
+    method: 'POST',
+    headers: { cookie: adminCookie },
+  })
+  assert.equal(logout.status, 204)
+  const afterLogout = await fetch(`${baseURL}/api/admin/users`, {
+    headers: { cookie: adminCookie },
+  })
+  assert.equal(afterLogout.status, 401)
 })

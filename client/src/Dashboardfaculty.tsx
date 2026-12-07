@@ -5,6 +5,7 @@ import FacultyGradebook from './FacultyGradebook'
 import FacultyCoursePerformance from './FacultyCoursePerformance'
 import TranscriptCard from './TranscriptCard'
 import { facultyApi } from './facultyApi'
+import AlertsPanel from './AlertsPanel'
 import './FacultyDashboard.css'
 
 // This role component supplies content; App.css supplies the shared layout.
@@ -144,8 +145,7 @@ function Dashboardfaculty() {
         <FacultyCoursePerformance />
         <section id="faculty-alerts" className="dashboard-card" aria-labelledby="faculty-alerts-heading" tabIndex={-1}>
           <h2 id="faculty-alerts-heading">Alerts</h2>
-          <p className="status-label">Live alerts unavailable</p>
-          <p>Teaching reminders, schedule changes, and department announcements will appear here when notifications are connected.</p>
+          <AlertsPanel />
         </section>
         <section id="teaching-schedule" className="dashboard-card" aria-labelledby="teaching-schedule-heading" tabIndex={-1}>
           <h2 id="teaching-schedule-heading">Teaching Schedule</h2>

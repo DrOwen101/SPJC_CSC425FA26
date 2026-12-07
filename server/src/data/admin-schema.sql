@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS admin_alerts (
+  alert_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  message VARCHAR(500) NOT NULL CHECK (char_length(btrim(message)) > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
