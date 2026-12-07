@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "create-admin": "node src/create-admin.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -28,8 +28,19 @@ function FacultyLogin({ onLogin }: { onLogin: () => void }) {
         return
       }
       onLogin()
-    } catch {
-      setError('Unable to log in. Check your credentials and try again.')
+    } catch (error) {
+      if (axios.isAxiosError<{ error?: unknown }>(error)) {
+        const apiMessage = error.response?.data?.error
+        if (typeof apiMessage === 'string') {
+          setError(apiMessage)
+        } else if (error.response) {
+          setError(`Login request failed (HTTP ${error.response.status}). Check the backend terminal for details.`)
+        } else {
+          setError('Unable to reach the login service. Make sure the backend is running.')
+        }
+      } else {
+        setError('Unable to log in. Check your credentials and try again.')
+      }
     } finally {
       setLoading(false)
     }

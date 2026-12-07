@@ -396,3 +396,21 @@ main, .dashboard-card {
     border: 1px solid CanvasText;
   }
 }
+
+.table-scroll {
+  max-width: 100%; 
+  overflow-x: auto;
+}
+
+.table-scroll table {
+  width: 100%;
+  min-width: 42rem;
+  border-collapse: collapse;
+}
+
+.table-scroll th,
+.table-scroll td {
+  padding: .6rem .75rem;
+  text-align: left;
+  white-space: nowrap;
+}

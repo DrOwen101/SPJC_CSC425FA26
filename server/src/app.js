@@ -5,7 +5,7 @@ import { pool } from './db.js'
 import 'dotenv/config'
 import { readFileSync } from 'node:fs'
 import cors from 'cors'
-import express from 'express'
+import express, { response } from 'express'
 import {
   checkDatabase,
   getStudent,
@@ -16,6 +16,11 @@ import {
   getCourses, 
   getRoster, 
   getProfessorSections,
+  getAdminCourseOverview,
+  getAdminAlerts,
+  createAdminAlert,
+  updateAdminAlertStatus,
+  getAdminUsers,
 } from './db.js'
 
 export const app = express()
@@ -63,7 +68,7 @@ const { students: transcripts } = JSON.parse(readFileSync(new URL('./data/transc
 // Only the fictional API allows requests from any frontend origin.
 const teachingApi = express.Router()
 teachingApi.use(['/status', '/students', '/transcripts', '/enrollments', '/courses'], cors({ methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'] }))
-teachingApi.use(['/rosters', '/professors'], cors({
+teachingApi.use(['/rosters', '/professors', '/admin'], cors({
   origin: 'http://localhost:5173',
   credentials: true,
 }))
@@ -101,6 +106,86 @@ function requireFaculty(request, response, next) {
   }
   next()
 }
+
+function requireAdmin(request, response, next) {
+  if(!request.session.user) {
+    return response.status(401).json({ error: 'Please Log in.' })
+  }
+  if(request.session.user.role !== 'admin') {
+    return response.status(403).json({ error: 'Admin access required.' })
+  }
+  next()
+}
+
+teachingApi.get('/admin/users', requireAdmin, async (_request, response) => {
+  try {
+    const users = await getAdminUsers()
+    return response.json({ users })
+  } catch (error) {
+    console.error('Failed to load admin users:', error.message)
+    return response.status(500).json({error: 'Unable to load users.' })
+  }
+})
+
+const alertTypes = ['request', 'deadline', 'announcement']
+const alertAudiences = ['all', 'faculty', 'students', 'admins']
+const alertStatuses = ['open', 'in_progress', 'done', 'archived']
+
+teachingApi.get('/admin/alerts', requireAdmin, async (_request, response) => {
+  try {
+    return response.json({ alerts: await getAdminAlerts() })
+  } catch (error) {
+    console.error('Failed to laod admin alerts:', error.message)
+    return response.status(500).json({ error: 'Unable to load alerts.' })
+  }
+})
+
+teachingApi.post('/admin/alerts', requireAdmin, async (request, response) => {
+  const {title, description = '', alertType, audience = 'all', dueAt = null } = request.body ?? {}
+
+  if( 
+    typeof title !== 'string' || !title.trim() ||
+    typeof description !== 'string' ||
+    !alertTypes.includes(alertType) ||
+    !alertAudiences.includes(audience) ||
+    (dueAt !== null && (typeof dueAt !== 'string' || Number.isNaN(Date.parse(dueAt))))
+  ) {
+    return response.status(400).json({ error: 'Check the alert details and try again.' })
+  }
+
+  try {
+    const alert = await createAdminAlert({
+      title: title.trim(),
+      description: description.trim(),
+      alertType,
+      audience,
+      dueAt,
+    }, request.session.user.userID)
+    return response.status(201).json({alert})
+  }catch (error) {
+    console.error('Failed to create admin alert:', error.message)
+    return response.status(500).json({ error: 'Unable to create alert.'})
+  }
+})
+
+teachingApi.patch('/admin/alerts/:alertID', requireAdmin, async (request, response) => {
+  const alertID = Number(request.params.alertID)
+  const { status } = request.body ?? {}
+
+  if (!Number.isInteger(alertID) || alertID < 1 || !alertStatuses.includes(status)) {
+    return response.status(400).json({ error: 'Invaild alert ID or status,'})
+  }
+
+  try {
+    const alert = await updateAdminAlertStatus(alertID, status)
+    return alert 
+      ? response.json({ alert })
+      : response.status(404).json({ error: 'Alert not found.'})
+  } catch (error) { 
+    console.error('Failed to update admin alert:', error.message)
+    return response.status(500).json({ error: 'Unable to update alert.'})
+  }
+})
 
 teachingApi.get('/rosters/:sectionID', requireFaculty, async (request, response) => {
   const sectionID = Number(request.params.sectionID)
@@ -164,6 +249,19 @@ teachingApi.delete('/students/:studentID', async (request, response) => {
     return student ? response.status(204).end() : response.status(404).json({ error: 'STUDENT_NOT_FOUND', message: `No student found with ID ${request.params.studentID}.` })
   } catch (error) {
     return response.status(500).json({ error: 'INTERNAL_SERVER_ERROR', message: error.message })
+  }
+})
+
+teachingApi.get('/admin/courses', requireAdmin, async (_request, response) => {
+  try {
+    const courses = await getAdminCourseOverview()
+    return response.json({courses})
+  } catch (error) {
+    console.error('Failed to get admin course overview:', error.message)
+    return response.status(500).json({
+      error: 'INTERNAL_SERVER_ERROR',
+      message: 'Unable to load course information.',
+    })
   }
 })
 
